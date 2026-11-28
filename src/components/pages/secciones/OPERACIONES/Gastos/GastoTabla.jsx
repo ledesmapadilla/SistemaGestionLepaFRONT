@@ -42,6 +42,20 @@ const fechaGasto = (gasto) =>
 
 const itemPago = (p) => `Pago a ${p.proveedor}`;
 
+// Claves de cada fila para marcarla con el punto rojo de suma.
+const keyMaquinista = (m) => `maq-${m.nombre}-${m.tipo}`;
+const keyPago = (p) => `pago-${p._id}`;
+const keyGasto = (g) => `gasto-${g._id}`;
+const totalGastoManual = (g) => (Number(g.cantidad) || 0) * (Number(g.costoUnitario) || 0);
+
+// El mismo punto de la primera columna, para que se lea que el número sale de
+// las filas marcadas (igual que en Gastos Semanales).
+const PuntoSuma = () => (
+  <span style={{ color: "#dc3545", fontSize: 14, lineHeight: 1 }}>●</span>
+);
+
+const cajaSuma = { minWidth: 130, padding: "4px 12px", border: "1px solid #495057", borderRadius: 4, background: "#2b3035", color: "#ffc107", textAlign: "center", fontSize: "0.95rem" };
+
 const formatoFecha = (fecha) =>
   fecha ? fecha.toString().slice(0, 10).split("-").reverse().join("-") : "-";
 
@@ -58,6 +72,15 @@ const GastoTabla = () => {
   const [gastos, setGastos] = useState([]);
   // Items elegidos en el filtro; vacío = todos.
   const [itemsFiltro, setItemsFiltro] = useState([]);
+  // Filas marcadas con el punto rojo para sumar (solo en pantalla, no se guarda).
+  const [seleccion, setSeleccion] = useState(() => new Set());
+  const toggleSeleccion = (key) =>
+    setSeleccion((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const [showModal, setShowModal] = useState(false);
   const [gastoEditar, setGastoEditar] = useState(null);
 
@@ -452,6 +475,21 @@ const GastoTabla = () => {
     return totalGastosManuales + (mostrarGasoil ? infoGasoil.total : 0) + totalMaquinistas + totalPagosProveedores;
   };
 
+  // Suma de las filas visibles marcadas con el punto rojo.
+  const sumaSeleccion =
+    (mostrarGasoil && seleccion.has("gasoil") ? infoGasoil.total : 0) +
+    maquinistasFiltrados.filter((m) => seleccion.has(keyMaquinista(m))).reduce((acc, m) => acc + m.total, 0) +
+    pagosFiltrados.filter((p) => seleccion.has(keyPago(p))).reduce((acc, p) => acc + (p.montoPagado || 0), 0) +
+    gastosFiltrados.filter((g) => seleccion.has(keyGasto(g))).reduce((acc, g) => acc + totalGastoManual(g), 0);
+
+  const punto = (k) => (
+    <span
+      onClick={() => toggleSeleccion(k)}
+      title="Marcar para sumar"
+      style={{ cursor: "pointer", fontSize: 18, color: seleccion.has(k) ? "#dc3545" : "#495057", userSelect: "none", lineHeight: 1 }}
+    >●</span>
+  );
+
   const formatoMiles = (valor) => {
     const numero = Number(valor) || 0;
     const numeroFormateado = new Intl.NumberFormat("es-AR", {
@@ -487,8 +525,10 @@ const GastoTabla = () => {
         </div>
       </div>
 
-      {/* FILTRO POR ITEM (selección múltiple) */}
-      <div className="d-flex align-items-center gap-2 mb-2">
+      {/* FILTRO POR ITEM (selección múltiple) a la izquierda; a la derecha,
+          las cajas que dependen de las filas marcadas con el punto rojo. */}
+      <div className="d-flex align-items-end justify-content-between gap-3 mb-2">
+      <div className="d-flex align-items-center gap-2">
         <Dropdown autoClose="outside">
           <Dropdown.Toggle size="sm" variant="outline-light" title="Filtrar por item">
             Item: {textoFiltro}
@@ -518,10 +558,28 @@ const GastoTabla = () => {
         )}
       </div>
 
+        <div
+          style={{
+            borderLeft: "1px solid #495057",
+            paddingLeft: "1rem",
+            display: "grid",
+            gridTemplateColumns: "auto auto auto auto",
+            columnGap: 8,
+            alignItems: "center",
+          }}
+        >
+          <span className="text-muted" style={{ fontSize: "0.85rem", justifySelf: "end" }}>Suma (<PuntoSuma />):</span>
+          <div style={cajaSuma}>{formatoMiles(sumaSeleccion)}</div>
+          <span className="text-muted ms-2" style={{ fontSize: "0.85rem", justifySelf: "end" }}>Total − (<PuntoSuma />):</span>
+          <div style={cajaSuma}>{formatoMiles(calcularTotal() - sumaSeleccion)}</div>
+        </div>
+      </div>
+
       <div>
         <Table striped bordered hover className="text-center align-middle">
           <thead className="table-dark">
             <tr>
+              <th style={{ width: 32 }}></th>
               <th>Fecha</th>
               <th>Item</th>
               <th>Cant.</th>
@@ -536,6 +594,7 @@ const GastoTabla = () => {
             {/* 1. FILA AUTOMÁTICA DE GASOIL */}
             {mostrarGasoil && (
             <tr>
+              <td>{punto("gasoil")}</td>
               <td className="text-muted">Varias</td>
               <td className="text-primary">Gasoil</td>
               <td>{infoGasoil.cantidad}</td>
@@ -559,6 +618,7 @@ const GastoTabla = () => {
             {/* 2. MAQUINISTAS DESGLOSADOS */}
             {maquinistasFiltrados.map((maq, index) => (
               <tr key={`maq-${index}`}>
+                <td>{punto(keyMaquinista(maq))}</td>
                 <td className="text-muted">Varias</td>
                 <td className="text-success">{maq.nombre}</td>
                 
@@ -588,6 +648,7 @@ const GastoTabla = () => {
             {/* 3. PAGOS A PROVEEDORES */}
             {pagosFiltrados.map((p) => (
               <tr key={p._id}>
+                <td>{punto(keyPago(p))}</td>
                 <td>{formatoFecha(p.fecha)}</td>
                 <td style={{ color: "#f0a500" }}>Pago a {p.proveedor}</td>
                 <td>1</td>
@@ -608,7 +669,7 @@ const GastoTabla = () => {
             {gastosFiltrados.length === 0 ? (
               itemsFiltro.length > 0 ? null : (
               <tr>
-                <td colSpan={8} className="py-4">
+                <td colSpan={9} className="py-4">
                   No hay gastos manuales registrados.
                 </td>
               </tr>
@@ -621,6 +682,7 @@ const GastoTabla = () => {
 
                 return (
                   <tr key={g._id || i}>
+                    <td>{punto(keyGasto(g))}</td>
                     <td className="text-nowrap">{formatoFecha(fechaGasto(g))}</td>
                     <td>{g.item}</td>
                     <td>{cantidad}</td>
