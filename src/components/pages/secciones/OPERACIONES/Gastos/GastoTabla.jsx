@@ -563,15 +563,13 @@ const GastoTabla = () => {
             borderLeft: "1px solid #495057",
             paddingLeft: "1rem",
             display: "grid",
-            gridTemplateColumns: "auto auto auto auto",
+            gridTemplateColumns: "auto auto",
             columnGap: 8,
             alignItems: "center",
           }}
         >
           <span className="text-muted" style={{ fontSize: "0.85rem", justifySelf: "end" }}>Suma (<PuntoSuma />):</span>
           <div style={cajaSuma}>{formatoMiles(sumaSeleccion)}</div>
-          <span className="text-muted ms-2" style={{ fontSize: "0.85rem", justifySelf: "end" }}>Total − (<PuntoSuma />):</span>
-          <div style={cajaSuma}>{formatoMiles(calcularTotal() - sumaSeleccion)}</div>
         </div>
       </div>
 
