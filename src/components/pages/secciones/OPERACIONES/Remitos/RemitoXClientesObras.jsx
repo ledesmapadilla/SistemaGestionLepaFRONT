@@ -1,12 +1,25 @@
 import { useEffect, useState } from "react";
-import { Table, Spinner, Button } from "react-bootstrap";
+import { Table, Spinner, Button, Modal } from "react-bootstrap";
 import { useLocation, useNavigate } from "react-router-dom";
 import { listarRemitosSinFacturar } from "../../../../../helpers/queriesRemitos";
+import { obtenerObra } from "../../../../../helpers/queriesObras";
 import { mismoTexto } from "../../../../../helpers/normTexto.js";
+
+const fechaLocal = (f) => (f ? new Date(f).toLocaleDateString("es-AR", { timeZone: "UTC" }) : "-");
 
 const RemitosXClientesObras = () => {
   const [datosAgrupados, setDatosAgrupados] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Modal con los datos de la obra al tocar su nombre
+  const [obraModal, setObraModal] = useState(null); // { nombre, data, cargando }
+
+  const verObra = async (item) => {
+    const id = item.obraData?._id;
+    setObraModal({ nombre: item.nombreObra, data: null, cargando: !!id });
+    if (!id) return;
+    const data = await obtenerObra(id);
+    setObraModal((prev) => (prev && prev.nombre === item.nombreObra ? { ...prev, data, cargando: false } : prev));
+  };
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,7 +134,14 @@ const RemitosXClientesObras = () => {
             {datosAgrupados.length > 0 ? (
               datosAgrupados.map((item, index) => (
                 <tr key={index}>
-                  <td className="text-start ps-4">{item.nombreObra}</td>
+                  <td
+                    className="text-start ps-4 text-decoration-underline"
+                    style={{ cursor: "pointer" }}
+                    title="Ver datos de la obra"
+                    onClick={() => verObra(item)}
+                  >
+                    {item.nombreObra}
+                  </td>
                   <td className="">${formatoMiles(item.monto)}</td>
                   <td>{item.cantidadRemitos}</td>
                   <td>
@@ -153,6 +173,39 @@ const RemitosXClientesObras = () => {
           </tbody>
         </Table>
       </div>
+
+      <Modal show={!!obraModal} onHide={() => setObraModal(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title className="fs-5">{obraModal?.nombre}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {obraModal?.cargando ? (
+            <Spinner animation="border" className="d-block mx-auto my-3" />
+          ) : !obraModal?.data ? (
+            <p className="text-muted mb-0">No se pudieron cargar los datos de la obra.</p>
+          ) : (
+            <>
+              <Table bordered size="sm" className="align-middle mb-3">
+                <tbody>
+                  <tr><td className="text-muted">Cliente</td><td>{obraModal.data.razonsocial || "-"}</td></tr>
+                  <tr><td className="text-muted">Contacto</td><td>{obraModal.data.contacto || "-"}</td></tr>
+                  <tr><td className="text-muted">Teléfono</td><td>{obraModal.data.telefono || "-"}</td></tr>
+                  <tr><td className="text-muted">Estado</td><td>{obraModal.data.estado || "-"}</td></tr>
+                  <tr><td className="text-muted">Modalidad</td><td>{obraModal.data.modalidad || "-"}</td></tr>
+                  <tr><td className="text-muted">Fecha de inicio</td><td>{fechaLocal(obraModal.data.fecha)}</td></tr>
+                </tbody>
+              </Table>
+              <div className="text-muted small mb-1">Descripción</div>
+              <div className="p-2 rounded bg-body-tertiary" style={{ whiteSpace: "pre-wrap" }}>
+                {obraModal.data.descripcion || "Sin descripción"}
+              </div>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button size="sm" variant="secondary" onClick={() => setObraModal(null)}>Cerrar</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };
