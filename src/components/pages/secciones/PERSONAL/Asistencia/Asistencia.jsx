@@ -144,6 +144,16 @@ const Asistencia = () => {
     navigate(location.pathname, { replace: true, state: { anio: nuevoAnio, mes: nuevoMes } });
   };
 
+  // Flechas ‹ ›: mes anterior / siguiente, cruzando de año. Se frenan en los
+  // extremos de la lista de años del selector.
+  const primerMes = anio === anios[0] && mes === 0;
+  const ultimoMes = anio === anios[anios.length - 1] && mes === 11;
+  const moverMes = (delta) => {
+    const d = new Date(anio, mes + delta, 1);
+    cambiarMes(d.getFullYear(), d.getMonth());
+  };
+  const estiloFlecha = { width: 34, height: 34 };
+
   // Ordenado acá, que es de donde sale la lista que se le pasa al detalle del día.
   const personalVisible = ordenarPersonal(listaPersonal, (p) => p?.nombre);
 
@@ -361,6 +371,9 @@ const Asistencia = () => {
             <option key={a} value={a}>{a}</option>
           ))}
         </Form.Select>
+        <Button variant="link" className="p-0 border border-secondary rounded text-warning d-inline-flex align-items-center justify-content-center" style={estiloFlecha} onClick={() => moverMes(-1)} disabled={primerMes} title="Mes anterior">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4 6.5 10l6 6" /></svg>
+        </Button>
         <Form.Select
           value={mes}
           onChange={(e) => cambiarMes(anio, Number(e.target.value))}
@@ -370,6 +383,9 @@ const Asistencia = () => {
             <option key={i} value={i}>{nombre}</option>
           ))}
         </Form.Select>
+        <Button variant="link" className="p-0 border border-secondary rounded text-warning d-inline-flex align-items-center justify-content-center" style={estiloFlecha} onClick={() => moverMes(1)} disabled={ultimoMes} title="Mes siguiente">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 4l6 6-6 6" /></svg>
+        </Button>
       </div>
 
       {/* Grilla */}
