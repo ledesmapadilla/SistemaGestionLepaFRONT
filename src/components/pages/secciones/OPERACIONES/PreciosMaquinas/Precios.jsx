@@ -26,13 +26,15 @@ const GRUPOS = {
   "John Deere": ["JD1", "JD2"],
   "Mercedes Benz": ["ETX", "EIQ"],
   "Pala cargadora": ["WA200"],
-  "Carretón chico x km": ["Carretón chico"],
-  "Viaje de batea x km": ["Batea"],
 };
+
+// Filas de consumo por km: no dependen de cómo se llamen las máquinas
+// (las bateas son "Batea 1"/"Batea 2"), van siempre.
+const FILAS_KM = ["Carretón chico x km", "Viaje de batea x km"];
 
 const EXCLUIR = ["XCMG"];
 // Bateas y carretones no van en la lista de consumos por día; los que se
-// usan en los precios ya están agrupados como "x km" en GRUPOS.
+// usan en los precios van como filas "x km" (FILAS_KM).
 const esBateaOCarreton = (nombre = "") => {
   const n = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return n.includes("batea") || n.includes("carreton");
@@ -69,6 +71,14 @@ const buildConsumosFromMaquinas = (maquinas, consumosGuardados) => {
         consumo: guardado ? guardado.consumo : "",
       });
     }
+  });
+  FILAS_KM.forEach((nombre) => {
+    const guardado = consumosGuardados.find((c) => c.maquina === nombre);
+    unicas.push({
+      maquinaId: `km-${nombre}`,
+      maquina: nombre,
+      consumo: guardado ? guardado.consumo : "",
+    });
   });
   return unicas;
 };
