@@ -229,7 +229,8 @@ const Precios = () => {
     return { total: comp1 + comp2 + comp3Comun, comp1, comp2, comp3: comp3Comun };
   }, [variables, consumos, comp3Comun]);
 
-  const handleVerDetalle = (maquina) => {
+  // columna: "completo" | "sinGasoil" — qué número de la tabla se apretó
+  const handleVerDetalle = (maquina, columna = "completo") => {
     const precioGasoil = getUltimoValor("Gasoil");
     const dolar = getUltimoValor("Dolar oficial venta");
     const porcIndirectos = Number(porcentajeIndirectos) || 0;
@@ -265,7 +266,9 @@ const Precios = () => {
 
       setDetalleData({
         maquina,
+        columna,
         tipo: "sullair",
+        sullairVar,
         sullair: getUltimoValor(sullairVar),
         dolar,
         comp1: datos.comp1,
@@ -279,16 +282,28 @@ const Precios = () => {
       });
     } else if (maquina === "Motoniveladora" || maquina === "Camión batea") {
       const porc = maquina === "Motoniveladora" ? 75 : 60;
+      const completo = completoPC200.total * (porc / 100);
+      const consumoMoto =
+        maquina === "Motoniveladora"
+          ? Number(consumos.find((c) => c.maquina === "Motoniveladora")?.consumo) || 0
+          : 0;
+      const gasoilHora = (consumoMoto * precioGasoil) / 8;
       setDetalleData({
         maquina,
+        columna,
         tipo: "porcentaje",
         precioPC200: completoPC200.total,
         porcentaje: porc,
-        total: completoPC200.total * (porc / 100),
+        completo,
+        consumo: consumoMoto,
+        precioGasoil,
+        gasoilHora,
+        total: columna === "sinGasoil" ? completo - gasoilHora : completo,
       });
     } else if (maquina === "Carretón grande") {
       setDetalleData({
         maquina,
+        columna,
         tipo: "porcentaje",
         precioPC200: completoPC200.total,
         porcentaje: 385,
@@ -300,6 +315,7 @@ const Precios = () => {
       const precioGasoilVal = getUltimoValor("Gasoil");
       setDetalleData({
         maquina,
+        columna,
         tipo: "km",
         consumoKm,
         precioGasoil: precioGasoilVal,
