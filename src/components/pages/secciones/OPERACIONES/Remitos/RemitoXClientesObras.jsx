@@ -135,7 +135,7 @@ const RemitosXClientesObras = () => {
               datosAgrupados.map((item, index) => (
                 <tr key={index}>
                   <td
-                    className="text-start ps-4 text-decoration-underline"
+                    className="text-start ps-4"
                     style={{ cursor: "pointer" }}
                     title="Ver datos de la obra"
                     onClick={() => verObra(item)}
