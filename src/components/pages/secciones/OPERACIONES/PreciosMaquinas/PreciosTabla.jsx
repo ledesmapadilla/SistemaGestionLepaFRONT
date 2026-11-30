@@ -19,7 +19,7 @@ const Monto = ({ valor, onClick }) =>
       role="button"
       title="Ver cálculo"
       onClick={onClick}
-      style={{ cursor: "pointer", textDecoration: "underline dotted", textUnderlineOffset: "3px" }}
+      style={{ cursor: "pointer" }}
     >
       {formatARS(valor)}
     </span>
