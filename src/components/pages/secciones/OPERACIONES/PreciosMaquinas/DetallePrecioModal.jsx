@@ -15,7 +15,7 @@ const Bloque = ({ titulo, filas, cuenta, subtotal }) => (
   <Table bordered size="sm" className="text-start align-middle mb-2">
     <thead className="table-dark">
       <tr>
-        <th colSpan="2">{titulo}</th>
+        <th colSpan="2" className="fw-normal">{titulo}</th>
       </tr>
     </thead>
     <tbody>
@@ -27,11 +27,11 @@ const Bloque = ({ titulo, filas, cuenta, subtotal }) => (
       ))}
       <tr>
         <td>
-          <strong>Subtotal</strong>{" "}
+          Subtotal{" "}
           {cuenta && <small className="text-muted">({cuenta})</small>}
         </td>
         <td className="text-end">
-          <strong>{formatARS(subtotal)}</strong>
+          {formatARS(subtotal)}
         </td>
       </tr>
     </tbody>
@@ -41,8 +41,8 @@ const Bloque = ({ titulo, filas, cuenta, subtotal }) => (
 const Total = ({ label, cuenta, total }) => (
   <div className="bg-success bg-opacity-25 rounded p-2 mt-3">
     <div className="d-flex justify-content-between align-items-center">
-      <span className="fw-bold fs-6">{label}</span>
-      <span className="fw-bold fs-5">{formatARS(total)}</span>
+      <span className="fs-6">{label}</span>
+      <span className="fs-5">{formatARS(total)}</span>
     </div>
     {cuenta && <div className="small text-muted text-end">{cuenta}</div>}
   </div>
