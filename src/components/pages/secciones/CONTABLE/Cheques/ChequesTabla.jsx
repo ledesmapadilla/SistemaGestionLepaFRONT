@@ -7,7 +7,15 @@ import { useAuth } from "../../../../../context/AuthContext";
 
 const hoy = new Date().toLocaleDateString("en-CA");
 
-const USOS = ["En cartera", "Pago proveedores", "Depósito en banco", "Cambio", "Ahorro", "Otros"];
+const USOS = ["En cartera", "Pago proveedores", "Depósito en banco", "Cambio", "Ahorro", "Retiro", "Otros"];
+
+// Acciones sobre el cheque en sí (no son un destino)
+const ACCIONES = ["Editar", "Borrar"];
+
+const textoEstado = (c) =>
+  (c.estado === "Pago proveedores" || c.estado === "Retiro") && c.proveedor
+    ? `${c.estado} — ${c.proveedor}`
+    : c.estado;
 
 const selectActivo = { backgroundImage: "none" };
 
@@ -79,7 +87,7 @@ const ChequesTabla = ({ cheques, onUtilizar, onVer }) => {
     });
 
     filasFiltradas.forEach((c, rowIdx) => {
-      const estado = c.estado === "Pago proveedores" && c.proveedor ? `Pago proveedores — ${c.proveedor}` : c.estado;
+      const estado = textoEstado(c);
       const numMostrar = c.tipo === "E-Cheq" ? `E-Cheq ${c.numeroCheque}` : c.numeroCheque;
       const fila = [c.cliente, numMostrar, c.valor, formatearFecha(c.fechaVencimiento), estado, c.observaciones || "-"];
       fila.forEach((val, colIdx) => {
@@ -209,7 +217,7 @@ const ChequesTabla = ({ cheques, onUtilizar, onVer }) => {
                   {formatoMoneda(c.valor)}
                 </td>
                 <td>{formatearFecha(c.fechaVencimiento)}</td>
-                <td>{c.estado === "Pago proveedores" && c.proveedor ? `Pago proveedores — ${c.proveedor}` : c.estado}</td>
+                <td>{textoEstado(c)}</td>
                 <td>{c.observaciones || "-"}</td>
                 <td className="d-flex gap-1 justify-content-center">
                   <Button size="sm" variant="outline-success" onClick={() => onVer(c)}>
@@ -232,6 +240,12 @@ const ChequesTabla = ({ cheques, onUtilizar, onVer }) => {
                         {USOS.map((uso) => (
                           <Dropdown.Item key={uso} eventKey={uso}>
                             {uso}
+                          </Dropdown.Item>
+                        ))}
+                        <Dropdown.Divider />
+                        {ACCIONES.map((accion) => (
+                          <Dropdown.Item key={accion} eventKey={accion}>
+                            {accion}
                           </Dropdown.Item>
                         ))}
                       </Dropdown.Menu>,
