@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { listarCobros, actualizarEstadoCheque, editarCheque, borrarCheque } from "../../../../../helpers/queriesCobros.js";
+import { listarCobros, actualizarEstadoCheque, borrarCheque } from "../../../../../helpers/queriesCobros.js";
 import { listarProveedores } from "../../../../../helpers/queriesProveedores.js";
 import { Spinner, Modal, Button, Form, InputGroup } from "react-bootstrap";
 import ChequesTabla from "./ChequesTabla.jsx";
@@ -37,13 +37,6 @@ const Cheques = () => {
 
   const [modalVer, setModalVer] = useState(null);
   const [obsVer, setObsVer] = useState("");
-
-  const [modalEditar, setModalEditar] = useState(null);
-  const [editTipo, setEditTipo] = useState("Cheque");
-  const [editNumero, setEditNumero] = useState("");
-  const [editFecha, setEditFecha] = useState("");
-  const [editMonto, setEditMonto] = useState("");
-
   useEffect(() => {
     const cargar = async () => {
       try {
@@ -97,37 +90,9 @@ const Cheques = () => {
     setMontoDescontado(total > 0 ? total.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
   }, [tasaInteres, gastos, fechaCambio, diasClearing, modalCambio]);
 
-  const abrirEditar = (fila) => {
-    setModalEditar(fila);
-    setEditTipo(fila.tipo);
-    setEditNumero(fila.numeroCheque === "-" ? "" : fila.numeroCheque);
-    setEditFecha(fila.fechaVencimiento || "");
-    setEditMonto(Number(fila.valor || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-  };
-
-  const confirmarEditar = async () => {
-    const monto = parsearNumero(editMonto);
-    if (!(monto > 0)) return Swal.fire("Atención", "El monto debe ser mayor a 0.", "warning");
-    const datos = { medioPago: editTipo, numeroCheque: editNumero.trim(), fechaCobro: editFecha, monto };
-    const resp = await editarCheque(modalEditar.cobroId, modalEditar.medioIndex, datos);
-    if (!resp?.ok) {
-      const data = await resp?.json().catch(() => null);
-      return Swal.fire("Error", data?.msg || "No se pudo editar el cheque.", "error");
-    }
-    setCheques((prev) =>
-      prev
-        .map((c) =>
-          c._id === modalEditar._id
-            ? { ...c, tipo: editTipo, numeroCheque: datos.numeroCheque || "-", fechaVencimiento: editFecha, valor: monto }
-            : c
-        )
-        .sort((a, b) => (a.fechaVencimiento || "").localeCompare(b.fechaVencimiento || ""))
-    );
-    setModalEditar(null);
-    Swal.fire({ icon: "success", title: "Cheque actualizado", timer: 1500, showConfirmButton: false });
-  };
-
   const confirmarBorrar = async (fila) => {
+    if (fila.estado !== "En cartera")
+      return Swal.fire("Atención", "El cheque ya se utilizó; solo se pueden borrar cheques en cartera.", "warning");
     const numero = fila.tipo === "E-Cheq" ? `E-Cheq ${fila.numeroCheque}` : fila.numeroCheque;
     const { isConfirmed } = await Swal.fire({
       title: "¿Borrar el cheque?",
@@ -182,7 +147,6 @@ const Cheques = () => {
   };
 
   const handleUtilizar = async (fila, uso) => {
-    if (uso === "Editar") return abrirEditar(fila);
     if (uso === "Borrar") return confirmarBorrar(fila);
     if (uso === "Retiro") return confirmarRetiro(fila);
     if (uso === "Pago proveedores") {
@@ -383,49 +347,6 @@ const Cheques = () => {
           >
             Guardar
           </Button>
-        </Modal.Footer>
-      </Modal>
-
-      {/* Modal Editar */}
-      <Modal show={!!modalEditar} onHide={() => setModalEditar(null)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Editar cheque</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className="mb-3">Cliente: <span className="text-secondary">{modalEditar?.cliente}</span></p>
-          <Form.Group className="mb-2">
-            <Form.Label className="mb-1 fw-normal">Tipo</Form.Label>
-            <Form.Select value={editTipo} onChange={(e) => setEditTipo(e.target.value)}>
-              <option value="Cheque">Cheque</option>
-              <option value="E-Cheq">E-Cheq</option>
-            </Form.Select>
-          </Form.Group>
-          <Form.Group className="mb-2">
-            <Form.Label className="mb-1 fw-normal">N° Cheque</Form.Label>
-            <Form.Control value={editNumero} onChange={(e) => setEditNumero(e.target.value)} />
-          </Form.Group>
-          <Form.Group className="mb-2">
-            <Form.Label className="mb-1 fw-normal">Fecha de cobro</Form.Label>
-            <Form.Control type="date" value={editFecha} onChange={(e) => setEditFecha(e.target.value)} />
-          </Form.Group>
-          <Form.Group>
-            <Form.Label className="mb-1 fw-normal">Monto</Form.Label>
-            <Form.Control
-              type="text"
-              value={editMonto}
-              onChange={(e) => setEditMonto(e.target.value)}
-              onFocus={(e) => e.target.select()}
-              onBlur={() => {
-                const n = parsearNumero(editMonto);
-                if (n != null) setEditMonto(n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-              }}
-              placeholder="0,00"
-            />
-          </Form.Group>
-        </Modal.Body>
-        <Modal.Footer className="justify-content-center">
-          <Button variant="outline-secondary" onClick={() => setModalEditar(null)}>Cancelar</Button>
-          <Button variant="outline-success" onClick={confirmarEditar}>Guardar</Button>
         </Modal.Footer>
       </Modal>
 

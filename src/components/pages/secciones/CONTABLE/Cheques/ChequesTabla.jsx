@@ -9,8 +9,13 @@ const hoy = new Date().toLocaleDateString("en-CA");
 
 const USOS = ["En cartera", "Pago proveedores", "Depósito en banco", "Cambio", "Ahorro", "Retiro", "Otros"];
 
-// Acciones sobre el cheque en sí (no son un destino)
-const ACCIONES = ["Editar", "Borrar"];
+// Borrar cheques es solo para Nacho (se reconoce por el nombre de usuario)
+const esNacho = (usuario) =>
+  String(usuario?.usuario || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .includes("nacho");
 
 const textoEstado = (c) =>
   (c.estado === "Pago proveedores" || c.estado === "Retiro") && c.proveedor
@@ -49,6 +54,7 @@ const ChequesTabla = ({ cheques, onUtilizar, onVer }) => {
   // El superadministrador puede reasignar el uso de un cheque en cualquier
   // estado, no solo cuando esta "En cartera"
   const puedeUtilizarSiempre = usuario?.rol === "superadministrador";
+  const puedeBorrar = esNacho(usuario);
   const [filtroCliente, setFiltroCliente] = useState("");
   const [filtroNumero, setFiltroNumero] = useState("");
   const [filtroValor, setFiltroValor] = useState("");
@@ -242,12 +248,15 @@ const ChequesTabla = ({ cheques, onUtilizar, onVer }) => {
                             {uso}
                           </Dropdown.Item>
                         ))}
-                        <Dropdown.Divider />
-                        {ACCIONES.map((accion) => (
-                          <Dropdown.Item key={accion} eventKey={accion}>
-                            {accion}
-                          </Dropdown.Item>
-                        ))}
+                        {puedeBorrar && (
+                          <>
+                            <Dropdown.Divider />
+                            {/* Un cheque ya utilizado no se puede borrar */}
+                            <Dropdown.Item eventKey="Borrar" disabled={c.estado !== "En cartera"}>
+                              Borrar
+                            </Dropdown.Item>
+                          </>
+                        )}
                       </Dropdown.Menu>,
                       document.body
                     )}

@@ -60,18 +60,6 @@ export const actualizarEstadoCheque = async (cobroId, medioIndex, estado, observ
   }
 };
 
-export const editarCheque = async (cobroId, medioIndex, datos) => {
-  try {
-    return await authFetch(`${cobrosBackend}/${cobroId}/cheque/${medioIndex}`, {
-      method: "PUT",
-      body: JSON.stringify(datos),
-    });
-  } catch (error) {
-    console.error("Error al editar cheque:", error);
-    return null;
-  }
-};
-
 export const borrarCheque = async (cobroId, medioIndex) => {
   try {
     return await authFetch(`${cobrosBackend}/${cobroId}/cheque/${medioIndex}`, {
