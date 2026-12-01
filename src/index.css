@@ -75,6 +75,23 @@ main {
   box-shadow: 0 0 0 0.2rem rgba(245, 158, 11, 0.25) !important;
 }
 
+/* Opciones radio/checkbox: por defecto vienen con fondo blanco */
+.swal2-radio,
+.swal2-checkbox {
+  background-color: #212529 !important;
+  color: var(--lepa-white, #ffffff) !important;
+}
+
+.swal2-radio label,
+.swal2-checkbox label {
+  color: var(--lepa-white, #ffffff) !important;
+}
+
+.swal2-radio input,
+.swal2-checkbox input {
+  accent-color: var(--lepa-orange, #F59E0B);
+}
+
 .swal2-validation-message {
   background-color: #212529 !important;
   color: #dc2626 !important;
