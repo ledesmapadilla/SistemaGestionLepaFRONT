@@ -96,7 +96,7 @@ const Cheques = () => {
     const numero = fila.tipo === "E-Cheq" ? `E-Cheq ${fila.numeroCheque}` : fila.numeroCheque;
     const { isConfirmed } = await Swal.fire({
       title: "¿Borrar el cheque?",
-      text: `N° ${numero} de ${fila.cliente} por ${formatoMoneda(fila.valor)}. Se saca del cobro.`,
+      text: `N° ${numero} de ${fila.cliente} por ${formatoMoneda(fila.valor)}. Se saca del cobro y, si pagaba facturas, esas facturas vuelven a quedar con saldo pendiente.`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Sí, borrar",
