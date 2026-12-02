@@ -23,6 +23,7 @@ export const PARTES = [
   "Cabina",
   "Chapa",
   "Pernos y bujes",
+  "Aire acondicionado",
   "Otra",
 ];
 
