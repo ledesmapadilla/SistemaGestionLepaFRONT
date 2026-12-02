@@ -57,7 +57,7 @@ function DetalleReparacion({ maquina, reparacion, onVolver, onGuardar }) {
       >
         <Row>
           <Item label="Fecha" value={fmt(r.fecha)} />
-          <Item label="Reparación" value={r.reparacion} />
+          <Item label="Problema" value={r.problema} />
           <Item label="Parte" value={r.parte} />
           <Item label="Prioridad" value={r.prioridad} />
           <Item label="Estado" value={r.estado} />

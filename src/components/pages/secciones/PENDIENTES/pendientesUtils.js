@@ -86,7 +86,7 @@ export const derivarFilasReparaciones = (docsReparaciones) => {
         reparacionIndex: ri,
         fecha: r.fecha,
         maquina: nombreMaq,
-        tarea: r.reparacion,
+        tarea: r.problema,
         estado: r.estado,
         observaciones: r.observaciones || "",
       });
@@ -123,7 +123,7 @@ export const aplicarEdicionDerivada = (docsReparaciones, t, campos) =>
     const reparaciones = (doc.reparaciones || []).map((r, ri) => {
       if (ri !== t.reparacionIndex) return r;
       if (t.tipo === "reparacion") {
-        return { ...r, fecha: campos.fecha, reparacion: campos.tarea, estado: campos.estado, observaciones: campos.observaciones };
+        return { ...r, fecha: campos.fecha, problema: campos.tarea, estado: campos.estado, observaciones: campos.observaciones };
       }
       const repuestos = (r.repuestos || []).map((rep, pi) =>
         pi === t.repuestoIndex ? { ...rep, repuesto: campos.tarea, estado: campos.estado, observaciones: campos.observaciones } : rep
@@ -144,10 +144,10 @@ export const aplicarTareaAReparaciones = (docsReparaciones, tarea) => {
     const maq = (doc.maquina?.maquina || "").trim().toLowerCase();
     const reparaciones = (doc.reparaciones || []).map((r) => {
       const porVinculo = tarea.reparacionId && r.id === tarea.reparacionId;
-      const porNombre = maq === nombreMaq && (r.reparacion || "").trim().toLowerCase() === nombreTarea;
+      const porNombre = maq === nombreMaq && (r.problema || "").trim().toLowerCase() === nombreTarea;
       if (porVinculo || porNombre) {
         maquinas.add(String(doc.maquina?._id));
-        return { ...r, fecha: tarea.fecha, reparacion: tarea.tarea, estado: tarea.estado, observaciones: tarea.observaciones };
+        return { ...r, fecha: tarea.fecha, problema: tarea.tarea, estado: tarea.estado, observaciones: tarea.observaciones };
       }
       return r;
     });
@@ -161,7 +161,7 @@ export const aplicarTareaAReparaciones = (docsReparaciones, tarea) => {
 // Devuelve { mapa, responsables } con los responsables a guardar.
 export const aplicarReparacionATareas = (mapa, rep, maquinaNombre) => {
   const nombreMaq = (maquinaNombre || "").trim().toLowerCase();
-  const nombreRep = (rep.reparacion || "").trim().toLowerCase();
+  const nombreRep = (rep.problema || "").trim().toLowerCase();
   const responsables = new Set();
   const nuevoMapa = {};
   Object.entries(mapa).forEach(([resp, ts]) => {
@@ -170,7 +170,7 @@ export const aplicarReparacionATareas = (mapa, rep, maquinaNombre) => {
       const porNombre = (task.maquina || "").trim().toLowerCase() === nombreMaq && (task.tarea || "").trim().toLowerCase() === nombreRep;
       if (porVinculo || porNombre) {
         responsables.add(resp);
-        return { ...task, fecha: rep.fecha, tarea: rep.reparacion, estado: rep.estado, observaciones: rep.observaciones };
+        return { ...task, fecha: rep.fecha, tarea: rep.problema, estado: rep.estado, observaciones: rep.observaciones };
       }
       return task;
     });

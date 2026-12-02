@@ -108,7 +108,7 @@ export default function ResumenModal() {
           tipo: "Reparación",
           fecha: r.fecha,
           maquina: maq,
-          tarea: r.reparacion,
+          tarea: r.problema,
           estado: r.estado,
         });
         (r.repuestos || []).forEach((rep) => {

@@ -66,12 +66,12 @@ function Pendientes({ onVolver }) {
             const maquina = doc.maquina?.maquina || "-";
             (doc.reparaciones || []).forEach((r) => {
               yaEsReparacion.add(
-                `${maquina.trim().toLowerCase()}|${(r.reparacion || "").trim().toLowerCase()}`
+                `${maquina.trim().toLowerCase()}|${(r.problema || "").trim().toLowerCase()}`
               );
               if ((r.estado || "") !== "Terminado") {
                 rows.push({
                   fecha: r.fecha || "",
-                  reparacion: r.reparacion || "",
+                  reparacion: r.problema || "",
                   maquina,
                   // Las reparaciones se asignan siempre a Zamorano (misma regla
                   // que usan las tarjetas de Pendientes por responsable).

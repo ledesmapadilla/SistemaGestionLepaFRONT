@@ -129,7 +129,7 @@ function DetalleRepuestos({ maquina, reparacion, onVolver, onGuardar }) {
   );
 
   const exportarExcel = () => {
-    const titulo = `Repuestos - ${reparacion?.reparacion || "reparación"} (${maquina?.maquina || ""})`;
+    const titulo = `Repuestos - ${reparacion?.problema || "reparación"} (${maquina?.maquina || ""})`;
     const headers = ["#", "Repuesto", "Cantidad", "Precio", "Proveedor", "Responsable", "Estado", "Observaciones"];
     const cols = "ABCDEFGH";
     const moneda = { numFmt: '"$ "#,##0;-"$ "#,##0' };
@@ -171,7 +171,7 @@ function DetalleRepuestos({ maquina, reparacion, onVolver, onGuardar }) {
     ws["!cols"] = [{ wch: 5 }, { wch: 32 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 20 }, { wch: 14 }, { wch: 28 }];
 
     XLSXStyle.utils.book_append_sheet(wb, ws, "Repuestos");
-    XLSXStyle.writeFile(wb, `Repuestos_${reparacion?.reparacion || ""}.xlsx`);
+    XLSXStyle.writeFile(wb, `Repuestos_${reparacion?.problema || ""}.xlsx`);
   };
 
   return (
@@ -182,7 +182,7 @@ function DetalleRepuestos({ maquina, reparacion, onVolver, onGuardar }) {
       >
         <div></div>
         <h4 className="mb-0 text-center">
-          Repuestos - {reparacion?.reparacion || "reparación"}
+          Repuestos - {reparacion?.problema || "reparación"}
           <small className="text-muted ms-2" style={{ fontSize: "1rem", fontWeight: 400 }}>
             {maquina?.maquina}
           </small>
