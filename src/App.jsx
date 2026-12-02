@@ -20,7 +20,6 @@ import RutaProtegida from "./components/shared/RutaProtegida";
 import Login from "./components/pages/Login";
 import Footer from "./components/shared/Footer";
 import Menu from "./components/shared/Menu";
-import BotonAnteojos from "./components/shared/BotonAnteojos";
 import BotonFoco from "./components/shared/BotonFoco";
 import BotonReunion from "./components/shared/BotonReunion";
 import PendientesModalHost from "./components/shared/PendientesModalHost";
@@ -242,7 +241,6 @@ function App() {
                     </ChunkErrorBoundary>
                   </main>
                   <Footer />
-                  <BotonAnteojos />
                   <BotonFoco />
                   <BotonReunion />
                   <PendientesModalHost />

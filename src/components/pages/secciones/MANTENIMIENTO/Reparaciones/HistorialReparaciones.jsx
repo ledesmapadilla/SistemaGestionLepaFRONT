@@ -3,24 +3,15 @@ import { Container, Button, Table, Form, Spinner } from "react-bootstrap";
 import Swal from "sweetalert2";
 import XLSXStyle from "xlsx-js-style";
 import DetalleRepuestos from "./DetalleRepuestos";
+import NuevaReparacionModal from "./NuevaReparacionModal";
 import {
   obtenerReparacionesPorMaquina,
   guardarReparaciones,
 } from "../../../../../helpers/queriesReparaciones";
 import { obtenerTodosPendientes, guardarPendientes } from "../../../../../helpers/queriesPendientes";
+import { PARTES } from "../../PENDIENTES/pendientesUtils";
+import { normTexto } from "../../../../../helpers/normTexto";
 
-const PARTES = [
-  "Motor",
-  "Hidráulico",
-  "Eléctrico",
-  "Electrónico",
-  "Herrería",
-  "Tren rodante",
-  "Cabina",
-  "Chapa",
-  "Pernos y bujes",
-  "Otra",
-];
 const ESTADOS = ["Pendiente", "En proceso", "Terminado"];
 const COLOR_ESTADO = { Pendiente: "#6c757d", "En proceso": "#ffc107", Terminado: "#198754" };
 // Celdas de texto largo: respetan los saltos de línea y cortan palabras largas.
@@ -47,6 +38,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
   const [repuestosSel, setRepuestosSel] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [editandoId, setEditandoId] = useState(null);
+  const [mostrarNueva, setMostrarNueva] = useState(false); // modal de alta
   const [filtroProblema, setFiltroProblema] = useState("");
   const [filtroParte, setFiltroParte] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("activas");
@@ -106,10 +98,22 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const agregar = () => {
-    const nueva = filaVacia();
-    setFilas((p) => [...p, nueva]);
-    setEditandoId(nueva.id);
+  // Alta desde el modal (NuevaReparacionModal): agrega la fila y la guarda.
+  const guardarNueva = async (datos) => {
+    const nuevasFilas = [...filas, { ...filaVacia(), ...datos }];
+    const res = await persistir(nuevasFilas);
+    if (res?.ok) {
+      setFilas(nuevasFilas);
+      Swal.fire({
+        position: "center",
+        icon: "success",
+        title: "Reparación guardada",
+        showConfirmButton: false,
+        timer: 1500,
+        timerProgressBar: true,
+      });
+    }
+    return res;
   };
   const editar = (id, campo, valor) =>
     setFilas((p) => p.map((f) => (f.id === id ? { ...f, [campo]: valor } : f)));
@@ -170,10 +174,8 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
     return await guardarReparaciones(maquina?._id, nuevasFilas);
   };
 
-  const problemasUnicos = useMemo(
-    () => [...new Set(filas.map((f) => f.problema).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [filas]
-  );
+  // Buscador de problema: coincidencia parcial, sin mayúsculas, acentos ni espacios de más.
+  const buscaProblema = normTexto(filtroProblema);
   // El filtro ofrece todas las partes del listado, más las que existan en datos
   // viejos y ya no estén en PARTES.
   const partesUnicas = useMemo(
@@ -189,14 +191,14 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
         (f) =>
           // La fila en edición no se filtra hasta confirmar con "Listo"
           f.id === editandoId ||
-          ((!filtroProblema || f.problema === filtroProblema) &&
+          (normTexto(f.problema).includes(buscaProblema) &&
             (!filtroParte || f.parte === filtroParte) &&
             (filtroEstado === "" ||
               (filtroEstado === "activas"
                 ? f.estado === "Pendiente" || f.estado === "En proceso"
                 : f.estado === filtroEstado)))
       ),
-    [filas, filtroProblema, filtroParte, filtroEstado, editandoId]
+    [filas, buscaProblema, filtroParte, filtroEstado, editandoId]
   );
 
   // Tareas de Pendientes asignadas a esta máquina (derivadas de los docs).
@@ -212,6 +214,9 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
             responsable: doc.responsable,
             fecha: t.fecha || "",
             problema: t.tarea || "",
+            trabajoARealizar: t.trabajoARealizar || "",
+            trabajoRealizado: t.trabajoRealizado || "",
+            parte: t.parte || "",
             estado: t.estado || "",
             observaciones: t.observaciones || "",
           });
@@ -226,9 +231,9 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
     setPendEdit({
       fecha: t.fecha || "",
       problema: t.problema || "",
-      trabajoARealizar: "",
-      trabajoRealizado: "",
-      parte: "",
+      trabajoARealizar: t.trabajoARealizar || "",
+      trabajoRealizado: t.trabajoRealizado || "",
+      parte: t.parte || "",
       estado: t.estado || "Pendiente",
       observaciones: t.observaciones || "",
     });
@@ -259,7 +264,16 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
         const porNombre = (task.maquina || "").trim().toLowerCase() === nombreMaq && (task.tarea || "").trim().toLowerCase() === nombreRep;
         if (porVinculo || porNombre) {
           afectados.add(doc.responsable);
-          return { ...task, fecha: fila.fecha, tarea: fila.problema, estado: fila.estado, observaciones: fila.observaciones };
+          return {
+            ...task,
+            fecha: fila.fecha,
+            tarea: fila.problema,
+            trabajoARealizar: fila.trabajoARealizar || "",
+            trabajoRealizado: fila.trabajoRealizado || "",
+            parte: fila.parte || "",
+            estado: fila.estado,
+            observaciones: fila.observaciones,
+          };
         }
         return task;
       });
@@ -307,7 +321,19 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
     const nuevosDocs = docsPendientes.map((doc) => {
       if (doc.responsable !== t.responsable) return doc;
       const tareas = (doc.tareas || []).map((task) =>
-        task.id === t.taskId ? { ...task, fecha: pendEdit.fecha, tarea: pendEdit.problema, estado: pendEdit.estado, observaciones: pendEdit.observaciones, reparacionId: repId } : task
+        task.id === t.taskId
+          ? {
+              ...task,
+              fecha: pendEdit.fecha,
+              tarea: pendEdit.problema,
+              trabajoARealizar: pendEdit.trabajoARealizar || "",
+              trabajoRealizado: pendEdit.trabajoRealizado || "",
+              parte: pendEdit.parte || "",
+              estado: pendEdit.estado,
+              observaciones: pendEdit.observaciones,
+              reparacionId: repId,
+            }
+          : task
       );
       return { ...doc, tareas };
     });
@@ -354,18 +380,19 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
   // se descartan las que ya existen como reparación (mismo nombre).
   const pendientesFiltradas = useMemo(
     () =>
-      filtroProblema || filtroParte
+      filtroParte
         ? []
         : pendientesMaquina.filter(
             (t) =>
               t.id === editandoId ||
               (!nombresReparaciones.has((t.problema || "").trim().toLowerCase()) &&
+                normTexto(t.problema).includes(buscaProblema) &&
                 (filtroEstado === "" ||
                   (filtroEstado === "activas"
                     ? t.estado === "Pendiente" || t.estado === "En proceso"
                     : t.estado === filtroEstado)))
           ),
-    [pendientesMaquina, nombresReparaciones, filtroProblema, filtroParte, filtroEstado, editandoId]
+    [pendientesMaquina, nombresReparaciones, buscaProblema, filtroParte, filtroEstado, editandoId]
   );
 
   const exportarExcel = () => {
@@ -439,7 +466,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
       </div>
 
       <div className="mb-4">
-        <Button variant="outline-primary" size="sm" onClick={agregar}>
+        <Button variant="outline-primary" size="sm" onClick={() => setMostrarNueva(true)}>
           Agregar reparación
         </Button>
       </div>
@@ -474,17 +501,13 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
           )}
         </div>
         <div className="position-relative" style={{ width: 220, flex: "0 0 220px" }}>
-          <Form.Select
+          <Form.Control
             size="sm"
+            placeholder="Buscar problema..."
             value={filtroProblema}
             onChange={(e) => setFiltroProblema(e.target.value)}
-            style={{ minWidth: 0, ...(filtroProblema ? { backgroundImage: "none" } : {}) }}
-          >
-            <option value="">Problema (todos)</option>
-            {problemasUnicos.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </Form.Select>
+            style={{ minWidth: 0, paddingRight: "1.6rem" }}
+          />
           {filtroProblema && (
             <button
               type="button"
@@ -566,12 +589,12 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
               <td className="text-start" style={TEXTO_CELDA}>
                 {editandoPend ? (
                   <Form.Control as="textarea" rows={2} size="sm" value={pendEdit.trabajoARealizar || ""} onChange={setPend("trabajoARealizar")} />
-                ) : "-"}
+                ) : t.trabajoARealizar || "-"}
               </td>
               <td className="text-start" style={TEXTO_CELDA}>
                 {editandoPend ? (
                   <Form.Control as="textarea" rows={2} size="sm" value={pendEdit.trabajoRealizado || ""} onChange={setPend("trabajoRealizado")} />
-                ) : "-"}
+                ) : t.trabajoRealizado || "-"}
               </td>
               <td>
                 {editandoPend ? (
@@ -579,7 +602,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
                     <option value="">—</option>
                     {PARTES.map((p) => (<option key={p} value={p}>{p}</option>))}
                   </Form.Select>
-                ) : "-"}
+                ) : t.parte || "-"}
               </td>
               <td>
                 {editandoPend ? (
@@ -695,6 +718,13 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
       </div>
       </>
       )}
+
+      <NuevaReparacionModal
+        show={mostrarNueva}
+        onHide={() => setMostrarNueva(false)}
+        onGuardar={guardarNueva}
+        maquina={maquina?.maquina}
+      />
     </Container>
   );
 }

@@ -11,6 +11,36 @@ export const RESPONSABLES = [
 ];
 
 export const ESTADOS = ["Pendiente", "En proceso", "Terminado"];
+
+// Partes de la máquina: mismas opciones en Reparaciones y en Pendientes.
+export const PARTES = [
+  "Motor",
+  "Hidráulico",
+  "Eléctrico",
+  "Electrónico",
+  "Herrería",
+  "Tren rodante",
+  "Cabina",
+  "Chapa",
+  "Pernos y bujes",
+  "Otra",
+];
+
+// Campos que comparten una reparación y su tarea de Pendientes (además de
+// fecha, estado y observaciones). En la tarea, el problema se llama "tarea".
+const CAMPOS_TRABAJO = ["trabajoARealizar", "trabajoRealizado", "parte"];
+// Copia de `origen` los campos de trabajo que traiga; los que no trae quedan como
+// estaban. La parte vacía no pisa: en la reparación es obligatoria, y las tareas
+// cargadas antes de este cambio no la tienen.
+const copiarTrabajo = (destino, origen) => {
+  const out = { ...destino };
+  CAMPOS_TRABAJO.forEach((c) => {
+    if (origen?.[c] === undefined) return;
+    if (c === "parte" && !origen[c]) return;
+    out[c] = origen[c];
+  });
+  return out;
+};
 export const ESTADOS_REPUESTO = ["Pedido", "Pendiente", "En taller", "Colocado"];
 
 export const COLOR_ESTADO = {
@@ -87,6 +117,9 @@ export const derivarFilasReparaciones = (docsReparaciones) => {
         fecha: r.fecha,
         maquina: nombreMaq,
         tarea: r.problema,
+        trabajoARealizar: r.trabajoARealizar || "",
+        trabajoRealizado: r.trabajoRealizado || "",
+        parte: r.parte || "",
         estado: r.estado,
         observaciones: r.observaciones || "",
       });
@@ -123,7 +156,7 @@ export const aplicarEdicionDerivada = (docsReparaciones, t, campos) =>
     const reparaciones = (doc.reparaciones || []).map((r, ri) => {
       if (ri !== t.reparacionIndex) return r;
       if (t.tipo === "reparacion") {
-        return { ...r, fecha: campos.fecha, problema: campos.tarea, estado: campos.estado, observaciones: campos.observaciones };
+        return copiarTrabajo({ ...r, fecha: campos.fecha, problema: campos.tarea, estado: campos.estado, observaciones: campos.observaciones }, campos);
       }
       const repuestos = (r.repuestos || []).map((rep, pi) =>
         pi === t.repuestoIndex ? { ...rep, repuesto: campos.tarea, estado: campos.estado, observaciones: campos.observaciones } : rep
@@ -147,7 +180,7 @@ export const aplicarTareaAReparaciones = (docsReparaciones, tarea) => {
       const porNombre = maq === nombreMaq && (r.problema || "").trim().toLowerCase() === nombreTarea;
       if (porVinculo || porNombre) {
         maquinas.add(String(doc.maquina?._id));
-        return { ...r, fecha: tarea.fecha, problema: tarea.tarea, estado: tarea.estado, observaciones: tarea.observaciones };
+        return copiarTrabajo({ ...r, fecha: tarea.fecha, problema: tarea.tarea, estado: tarea.estado, observaciones: tarea.observaciones }, tarea);
       }
       return r;
     });
@@ -170,7 +203,7 @@ export const aplicarReparacionATareas = (mapa, rep, maquinaNombre) => {
       const porNombre = (task.maquina || "").trim().toLowerCase() === nombreMaq && (task.tarea || "").trim().toLowerCase() === nombreRep;
       if (porVinculo || porNombre) {
         responsables.add(resp);
-        return { ...task, fecha: rep.fecha, tarea: rep.problema, estado: rep.estado, observaciones: rep.observaciones };
+        return copiarTrabajo({ ...task, fecha: rep.fecha, tarea: rep.problema, estado: rep.estado, observaciones: rep.observaciones }, rep);
       }
       return task;
     });

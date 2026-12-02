@@ -8,8 +8,9 @@ import { obtenerTodasReparaciones, guardarReparaciones } from "../../../../helpe
 import { listarMaquinas } from "../../../../helpers/queriesMaquinas";
 import { usePendientesModal } from "../../../../context/PendientesModalContext";
 import { agregarTareaSemana } from "../../../../helpers/queriesTareasSemana";
+import { normTexto } from "../../../../helpers/normTexto";
 import {
-  RESPONSABLES, ESTADOS, ESTADOS_REPUESTO, COLOR_ESTADO, hoy, diasPendiente, lunesSiguiente, sabadoDeSemana, parseFechaLocal,
+  RESPONSABLES, ESTADOS, ESTADOS_REPUESTO, COLOR_ESTADO, PARTES, hoy, lunesSiguiente, sabadoDeSemana, parseFechaLocal,
   derivarFilasReparaciones, aplicarEdicionDerivada, aplicarTareaAReparaciones,
   aplicarReparacionATareas, docDeMaquina,
 } from "./pendientesUtils";
@@ -40,9 +41,15 @@ const filaVacia = () => ({
   fecha: hoy(),
   maquina: "",
   tarea: "",
+  trabajoARealizar: "",
+  trabajoRealizado: "",
+  parte: "",
   estado: "Pendiente",
   observaciones: "",
 });
+
+// Celdas de texto largo: respetan los saltos de línea y cortan palabras largas.
+const TEXTO_CELDA = { wordBreak: "break-word", whiteSpace: "pre-wrap" };
 
 export default function Pendientes() {
   const navigate = useNavigate();
@@ -146,7 +153,6 @@ export default function Pendientes() {
   // Opciones de los filtros (a partir de todas las filas del responsable abierto).
   const filasModal = [...filasDerivadas, ...tareas];
   const maquinasUnicas = [...new Set(filasModal.map((f) => f.maquina).filter(Boolean))].sort();
-  const tareasUnicas = [...new Set(filasModal.map((f) => f.tarea).filter(Boolean))].sort();
 
   const coincideFiltro = (f) =>
     (filtroEstado === "" ||
@@ -154,7 +160,8 @@ export default function Pendientes() {
         ? ["Pedido", "Pendiente", "En proceso"].includes(f.estado)
         : f.estado === filtroEstado)) &&
     (filtroMaquina === "" || f.maquina === filtroMaquina) &&
-    (filtroTarea === "" || f.tarea === filtroTarea);
+    // Buscador de problema: coincidencia parcial, sin mayúsculas, acentos ni espacios de más.
+    normTexto(f.tarea).includes(normTexto(filtroTarea));
 
   const derivadasFiltradas = filasDerivadas.filter((f) => f.id === editandoId || coincideFiltro(f));
   const tareasFiltradas = tareas.filter((f) => f.id === editandoId || coincideFiltro(f));
@@ -280,15 +287,12 @@ export default function Pendientes() {
     }
   };
 
-  const verObservacion = (texto) =>
-    Swal.fire({ title: "Observaciones", text: texto, confirmButtonText: "Cerrar", confirmButtonColor: "#6c757d" });
-
   // Exporta a Excel las tareas visibles del responsable abierto.
   const exportarExcelPendientes = () => {
     const nombre = modalResp?.nombre || "";
     const filas = [...derivadasFiltradas, ...tareasFiltradas];
-    const headers = ["Fecha", "Máquina", "Tarea", "Días pendiente", "Estado", "Observaciones"];
-    const cols = ["A", "B", "C", "D", "E", "F"];
+    const headers = ["Fecha", "Máquina", "Problema", "Trabajo a realizar", "Trabajo realizado", "Parte", "Estado"];
+    const cols = ["A", "B", "C", "D", "E", "F", "G"];
     const centerAlign = { horizontal: "center", vertical: "center" };
     const leftAlign = { horizontal: "left", vertical: "center" };
 
@@ -304,17 +308,18 @@ export default function Pendientes() {
         f.fecha ? f.fecha.split("-").reverse().join("/") : "-",
         f.maquina || "-",
         f.tarea || "-",
-        diasPendiente(f.fecha, f.fechaTerminado),
+        f.trabajoARealizar || "-",
+        f.trabajoRealizado || "-",
+        f.parte || "-",
         f.estado || "-",
-        f.observaciones || "-",
       ];
       vals.forEach((v, i) => {
-        ws[`${cols[i]}${row}`] = { v: v ?? "-", t: typeof v === "number" ? "n" : "s", s: { alignment: i === 2 || i === 5 ? leftAlign : centerAlign } };
+        ws[`${cols[i]}${row}`] = { v: v ?? "-", t: "s", s: { alignment: i >= 2 && i <= 4 ? leftAlign : centerAlign } };
       });
     });
 
-    ws["!ref"] = `A1:F${filas.length + 3}`;
-    ws["!cols"] = [{ wch: 12 }, { wch: 16 }, { wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 30 }];
+    ws["!ref"] = `A1:G${filas.length + 3}`;
+    ws["!cols"] = [{ wch: 12 }, { wch: 16 }, { wch: 34 }, { wch: 34 }, { wch: 34 }, { wch: 14 }, { wch: 14 }];
 
     const libro = XLSXStyle.utils.book_new();
     XLSXStyle.utils.book_append_sheet(libro, ws, "Pendientes");
@@ -323,7 +328,16 @@ export default function Pendientes() {
 
   const editarDerivado = (t) => {
     setEditandoId(t.id);
-    setDerivadoEdit({ fecha: t.fecha || "", tarea: t.tarea || "", estado: t.estado, observaciones: t.observaciones || "" });
+    setDerivadoEdit({
+      fecha: t.fecha || "",
+      tarea: t.tarea || "",
+      // Los repuestos no tienen campos de trabajo: no se mandan, así no se pisan.
+      ...(t.tipo === "reparacion"
+        ? { trabajoARealizar: t.trabajoARealizar || "", trabajoRealizado: t.trabajoRealizado || "", parte: t.parte || "" }
+        : {}),
+      estado: t.estado,
+      observaciones: t.observaciones || "",
+    });
   };
 
   // Persiste los docs de reparaciones de la máquina afectada y avisa.
@@ -402,7 +416,7 @@ export default function Pendientes() {
     const id = editandoId;
     const fila = tareas.find((t) => t.id === id);
     if (fila && !(fila.tarea || "").trim()) {
-      return Swal.fire({ icon: "warning", title: "Atención", text: "La tarea es obligatoria." });
+      return Swal.fire({ icon: "warning", title: "Atención", text: "El problema es obligatorio." });
     }
     if (fila && !(fila.maquina || "").trim()) {
       return Swal.fire({ icon: "warning", title: "Atención", text: "La máquina es obligatoria." });
@@ -561,7 +575,7 @@ export default function Pendientes() {
       </div>
 
       {/* ── Modal de tareas del responsable ── */}
-      <Modal show={!!modalResp} onHide={cerrar} centered size="xl" scrollable>
+      <Modal show={!!modalResp} onHide={cerrar} centered scrollable dialogClassName="modal-planilla">
         <Modal.Header closeButton>
           <Modal.Title>Pendientes - {modalResp?.nombre}</Modal.Title>
         </Modal.Header>
@@ -611,15 +625,13 @@ export default function Pendientes() {
                 )}
               </div>
               <div className="position-relative" style={{ width: 280 }}>
-                <Form.Select
+                <Form.Control
                   size="sm"
+                  placeholder="Buscar problema..."
                   value={filtroTarea}
                   onChange={(e) => setFiltroTarea(e.target.value)}
-                  style={{ minWidth: 0, ...(filtroTarea ? { backgroundImage: "none" } : {}) }}
-                >
-                  <option value="">Tarea (todas)</option>
-                  {tareasUnicas.map((t) => (<option key={t} value={t}>{t}</option>))}
-                </Form.Select>
+                  style={{ minWidth: 0, paddingRight: "1.8rem" }}
+                />
                 {filtroTarea && (
                   <span onClick={() => setFiltroTarea("")} style={estiloX}>✕</span>
                 )}
@@ -631,49 +643,72 @@ export default function Pendientes() {
             <Spinner animation="border" className="d-block mx-auto my-4" />
           ) : (
           <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
-            <Table striped bordered hover size="sm" className="text-center align-middle mb-0">
+            <Table striped bordered hover size="sm" className="text-center align-middle mb-0" style={{ tableLayout: "fixed", width: "100%", fontSize: "0.85rem" }}>
               <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
                 <tr>
-                  <th style={{ width: 95 }}>Fecha</th>
-                  <th style={{ width: 110 }}>Máquina</th>
-                  <th>Tarea</th>
-                  <th style={{ width: 85 }}>Días pendiente</th>
-                  <th style={{ width: 110 }}>Estado</th>
-                  <th style={{ width: 80 }}>Obs.</th>
-                  <th style={{ width: 320 }}>Acciones</th>
+                  <th style={{ width: 90 }}>Fecha</th>
+                  <th style={{ width: 120 }}>Máquina</th>
+                  <th>Problema</th>
+                  <th>Trabajo a realizar</th>
+                  <th>Trabajo realizado</th>
+                  <th style={{ width: 110 }}>Parte</th>
+                  <th style={{ width: 100 }}>Estado</th>
+                  <th style={{ width: 275 }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filasPlanilla.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="text-muted py-3">Sin tareas cargadas</td>
+                    <td colSpan={8} className="text-muted py-3">Sin tareas cargadas</td>
                   </tr>
                 )}
                 {filasPlanilla.map((t) => {
                   // Fila derivada de una reparación o repuesto.
                   if (t.tipo) {
                   const enEdicion = editandoId === t.id;
+                  const esReparacion = t.tipo === "reparacion";
+                  const setDer = (campo) => (e) => setDerivadoEdit((p) => ({ ...p, [campo]: e.target.value }));
+                  // Trabajo a realizar / realizado: solo las reparaciones los tienen.
+                  const textoDerivado = (campo) =>
+                    !esReparacion ? (
+                      <span className="text-muted">-</span>
+                    ) : enEdicion ? (
+                      <Form.Control as="textarea" rows={2} size="sm" value={derivadoEdit[campo] || ""} onChange={setDer(campo)} />
+                    ) : (
+                      t[campo] || "-"
+                    );
                   return (
                   <tr key={t.id} style={{ backgroundColor: "#fbfbf3" }}>
                     <td>
-                      {enEdicion && t.tipo === "reparacion" ? (
-                        <Form.Control size="sm" type="date" value={derivadoEdit.fecha || ""} onChange={(e) => setDerivadoEdit((p) => ({ ...p, fecha: e.target.value }))} />
+                      {enEdicion && esReparacion ? (
+                        <Form.Control size="sm" type="date" value={derivadoEdit.fecha || ""} onChange={setDer("fecha")} />
                       ) : (
                         t.fecha ? t.fecha.split("-").reverse().join("/") : "-"
                       )}
                     </td>
                     <td>{t.maquina || "-"}</td>
-                    <td className="text-start">
+                    <td className="text-start" style={TEXTO_CELDA}>
                       {enEdicion ? (
-                        <Form.Control size="sm" value={derivadoEdit.tarea || ""} onChange={(e) => setDerivadoEdit((p) => ({ ...p, tarea: e.target.value }))} />
+                        <Form.Control as="textarea" rows={2} size="sm" value={derivadoEdit.tarea || ""} onChange={setDer("tarea")} />
                       ) : (
                         t.tarea || "-"
                       )}
                     </td>
-                    <td>{diasPendiente(t.fecha)}</td>
+                    <td className="text-start" style={TEXTO_CELDA}>{textoDerivado("trabajoARealizar")}</td>
+                    <td className="text-start" style={TEXTO_CELDA}>{textoDerivado("trabajoRealizado")}</td>
+                    <td>
+                      {enEdicion && esReparacion ? (
+                        <Form.Select size="sm" value={derivadoEdit.parte || ""} onChange={setDer("parte")}>
+                          <option value="">—</option>
+                          {PARTES.map((p) => (<option key={p} value={p}>{p}</option>))}
+                        </Form.Select>
+                      ) : (
+                        (esReparacion && t.parte) || "-"
+                      )}
+                    </td>
                     <td>
                       {enEdicion ? (
-                        <Form.Select size="sm" value={derivadoEdit.estado} onChange={(e) => setDerivadoEdit((p) => ({ ...p, estado: e.target.value }))}>
+                        <Form.Select size="sm" value={derivadoEdit.estado} onChange={setDer("estado")}>
                           {(t.tipo === "repuesto" ? ESTADOS_REPUESTO : ESTADOS).map((s) => (
                             <option key={s} value={s}>{s}</option>
                           ))}
@@ -683,30 +718,22 @@ export default function Pendientes() {
                       )}
                     </td>
                     <td>
-                      {enEdicion ? (
-                        <Form.Control size="sm" value={derivadoEdit.observaciones || ""} onChange={(e) => setDerivadoEdit((p) => ({ ...p, observaciones: e.target.value }))} />
-                      ) : t.observaciones ? (
-                        <Button size="sm" variant="outline-secondary" className="py-0 px-2" onClick={() => verObservacion(t.observaciones)}>Ver</Button>
-                      ) : (
-                        <span className="text-muted">-</span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="d-flex gap-1 justify-content-center align-items-center flex-nowrap text-nowrap">
+                      <div className="d-flex gap-1 justify-content-center align-items-center flex-nowrap">
                         {enEdicion ? (
-                          <Button size="sm" variant="outline-success" onClick={() => guardarDerivado(t)}>Listo</Button>
+                          <Button size="sm" className="btn-compacto" variant="outline-success" onClick={() => guardarDerivado(t)}>Listo</Button>
                         ) : (
-                          <Button size="sm" variant="outline-warning" onClick={() => editarDerivado(t)}>Editar</Button>
+                          <Button size="sm" className="btn-compacto" variant="outline-warning" onClick={() => editarDerivado(t)}>Editar</Button>
                         )}
-                        <Button size="sm" variant="outline-danger" onClick={() => borrarDerivado(t)}>Borrar</Button>
+                        <Button size="sm" className="btn-compacto" variant="outline-danger" onClick={() => borrarDerivado(t)}>Borrar</Button>
                         <Button
                           size="sm"
+                          className="btn-compacto"
                           variant={t.tipo === "repuesto" ? "outline-info" : "outline-secondary"}
                           onClick={() => irAReparaciones(t)}
                         >
                           {t.tipo === "repuesto" ? "Repuestos" : "Reparación"}
                         </Button>
-                        <Button size="sm" variant="outline-light" disabled={enEdicion} onClick={() => aSemanal(t)}>A semanal</Button>
+                        <Button size="sm" className="btn-compacto" variant="outline-light" disabled={enEdicion} onClick={() => aSemanal(t)}>A semanal</Button>
                       </div>
                     </td>
                   </tr>
@@ -715,6 +742,12 @@ export default function Pendientes() {
 
                   // Fila de tarea manual.
                   const editando = editandoId === t.id;
+                  const textoManual = (campo) =>
+                    editando ? (
+                      <Form.Control as="textarea" rows={2} size="sm" value={t[campo] || ""} onChange={(e) => editar(t.id, campo, e.target.value)} />
+                    ) : (
+                      t[campo] || "-"
+                    );
                   return (
                       <tr key={t.id}>
                         <td>
@@ -739,14 +772,19 @@ export default function Pendientes() {
                             t.maquina || "-"
                           )}
                         </td>
-                        <td className={editando ? "" : "text-start"}>
+                        <td className="text-start" style={TEXTO_CELDA}>{textoManual("tarea")}</td>
+                        <td className="text-start" style={TEXTO_CELDA}>{textoManual("trabajoARealizar")}</td>
+                        <td className="text-start" style={TEXTO_CELDA}>{textoManual("trabajoRealizado")}</td>
+                        <td>
                           {editando ? (
-                            <Form.Control size="sm" value={t.tarea} onChange={(e) => editar(t.id, "tarea", e.target.value)} />
+                            <Form.Select size="sm" value={t.parte || ""} onChange={(e) => editar(t.id, "parte", e.target.value)}>
+                              <option value="">—</option>
+                              {PARTES.map((p) => (<option key={p} value={p}>{p}</option>))}
+                            </Form.Select>
                           ) : (
-                            t.tarea || "-"
+                            t.parte || "-"
                           )}
                         </td>
-                        <td>{diasPendiente(t.fecha, t.fechaTerminado)}</td>
                         <td>
                           {editando ? (
                             <Form.Select size="sm" value={t.estado} onChange={(e) => editar(t.id, "estado", e.target.value)}>
@@ -757,23 +795,14 @@ export default function Pendientes() {
                           )}
                         </td>
                         <td>
-                          {editando ? (
-                            <Form.Control size="sm" value={t.observaciones} onChange={(e) => editar(t.id, "observaciones", e.target.value)} />
-                          ) : t.observaciones ? (
-                            <Button size="sm" variant="outline-secondary" className="py-0 px-2" onClick={() => verObservacion(t.observaciones)}>Ver</Button>
-                          ) : (
-                            <span className="text-muted">-</span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="d-flex gap-1 justify-content-center">
+                          <div className="d-flex gap-1 justify-content-center flex-nowrap">
                             {editando ? (
-                              <Button size="sm" variant="outline-success" onClick={finalizarEdicion}>Listo</Button>
+                              <Button size="sm" className="btn-compacto" variant="outline-success" onClick={finalizarEdicion}>Listo</Button>
                             ) : (
-                              <Button size="sm" variant="outline-warning" onClick={() => setEditandoId(t.id)}>Editar</Button>
+                              <Button size="sm" className="btn-compacto" variant="outline-warning" onClick={() => setEditandoId(t.id)}>Editar</Button>
                             )}
-                            <Button size="sm" variant="outline-danger" onClick={() => borrar(t.id)}>Borrar</Button>
-                            <Button size="sm" variant="outline-light" disabled={editando} onClick={() => aSemanal(t)}>A semanal</Button>
+                            <Button size="sm" className="btn-compacto" variant="outline-danger" onClick={() => borrar(t.id)}>Borrar</Button>
+                            <Button size="sm" className="btn-compacto" variant="outline-light" disabled={editando} onClick={() => aSemanal(t)}>A semanal</Button>
                           </div>
                         </td>
                       </tr>

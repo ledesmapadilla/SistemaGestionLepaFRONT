@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Button, Table, Form, Spinner } from "react-bootstrap";
+import { Button, Table, Form, Spinner, Modal } from "react-bootstrap";
 import XLSXStyle from "xlsx-js-style";
 import { useNavigate } from "react-router-dom";
 import { obtenerCuentaCorrienteProveedor } from "../../../../../helpers/queriesCuentaCorrienteProveedor";
@@ -32,6 +32,7 @@ const CuentaCorrienteProveedor = () => {
   const [filtroProveedor, setFiltroProveedor] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [soloConDeuda, setSoloConDeuda] = useState(true);
+  const [chequeSel, setChequeSel] = useState(null); // cheque/e-cheq cuyo detalle se muestra
 
   useEffect(() => {
     const cargar = async () => {
@@ -317,7 +318,29 @@ const CuentaCorrienteProveedor = () => {
                 <tr key={`${m._id}-${m.tipo}`}>
                   <td>{formatearFecha(m.fecha)}</td>
                   <td>{m.tipo === "Pago" ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{m.numeroFactura}</span> : m.numeroFactura}</td>
-                  <td>{m.descripcion}</td>
+                  <td>
+                    {m.mediosDetalle?.some((d) => d.esCheque)
+                      ? m.mediosDetalle.map((d, i) => (
+                          <span key={i}>
+                            {i > 0 && ", "}
+                            {d.esCheque ? (
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                title="Ver detalle"
+                                style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px", cursor: "pointer" }}
+                                onClick={() => setChequeSel(d)}
+                                onKeyDown={(e) => { if (e.key === "Enter") setChequeSel(d); }}
+                              >
+                                {d.medioPago}
+                              </span>
+                            ) : (
+                              d.medioPago
+                            )}
+                          </span>
+                        ))
+                      : m.descripcion}
+                  </td>
                   <td className="text-muted">{m.obra || "-"}</td>
                   <td>{m.debito ? formatoMoneda(m.debito) : "-"}</td>
                   <td>{m.credito ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{formatoMoneda(m.credito)}</span> : "-"}</td>
@@ -331,8 +354,48 @@ const CuentaCorrienteProveedor = () => {
           </div>
         )
       )}
+
+      <Modal show={!!chequeSel} onHide={() => setChequeSel(null)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            {chequeSel?.medioPago} N° {chequeSel?.numeroCheque}
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {chequeSel && (
+            <Table bordered size="sm" className="mb-0 align-middle">
+              <tbody>
+                <FilaDetalle label="Monto" valor={formatoMoneda(chequeSel.monto)} />
+                <FilaDetalle label="Fecha de cobro" valor={formatearFecha(chequeSel.fechaCobro)} />
+                <FilaDetalle label="Estado" valor={chequeSel.estado || "-"} />
+                {chequeSel.medioPago.endsWith("tercero") && (
+                  <>
+                    <FilaDetalle label="Recibido de" valor={chequeSel.recibidoDe || "-"} />
+                    <FilaDetalle label="Fecha de recepción" valor={formatearFecha(chequeSel.fechaRecepcion)} />
+                    {chequeSel.observaciones && (
+                      <FilaDetalle label="Observaciones" valor={chequeSel.observaciones} />
+                    )}
+                  </>
+                )}
+              </tbody>
+            </Table>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setChequeSel(null)}>
+            Cerrar
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 };
+
+const FilaDetalle = ({ label, valor }) => (
+  <tr>
+    <td className="text-muted" style={{ width: "45%" }}>{label}</td>
+    <td>{valor}</td>
+  </tr>
+);
 
 export default CuentaCorrienteProveedor;

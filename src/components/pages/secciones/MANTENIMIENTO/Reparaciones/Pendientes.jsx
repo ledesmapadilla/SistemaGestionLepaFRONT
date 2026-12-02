@@ -3,18 +3,14 @@ import { Container, Button, Table, Form, Spinner } from "react-bootstrap";
 import XLSXStyle from "xlsx-js-style";
 import { obtenerTodasReparaciones } from "../../../../../helpers/queriesReparaciones";
 import { obtenerTodosPendientes } from "../../../../../helpers/queriesPendientes";
+import { normTexto } from "../../../../../helpers/normTexto";
+
+// Celdas de texto largo: respetan los saltos de línea y cortan palabras largas.
+const TEXTO_CELDA = { wordBreak: "break-word", whiteSpace: "pre-wrap" };
 
 const COLOR_ESTADO = {
   Pendiente: "#6c757d",
   "En proceso": "#ffc107",
-};
-
-const COLOR_ESTADO_REPUESTO = {
-  Pedido: "#0dcaf0",
-  Pendiente: "#6c757d",
-  "En proceso": "#ffc107",
-  "En taller": "#fd7e14",
-  Colocado: "#198754",
 };
 
 // Estilo estándar del proyecto para el ✕ que limpia un select de filtro.
@@ -40,9 +36,8 @@ const opcionesDe = (filas, campo) =>
 
 function Pendientes({ onVolver }) {
   const [filas, setFilas] = useState([]);
-  const [repuestos, setRepuestos] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [filtroReparacion, setFiltroReparacion] = useState("");
+  const [filtroProblema, setFiltroProblema] = useState("");
   const [filtroMaquina, setFiltroMaquina] = useState("");
   const [filtroResponsable, setFiltroResponsable] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("");
@@ -56,7 +51,6 @@ function Pendientes({ onVolver }) {
           obtenerTodosPendientes(),
         ]);
         const rows = [];
-        const reps = [];
         // Clave máquina + nombre de cada reparación ya cargada, para no repetir
         // las tareas de Pendientes que ya existen como reparación.
         const yaEsReparacion = new Set();
@@ -71,28 +65,17 @@ function Pendientes({ onVolver }) {
               if ((r.estado || "") !== "Terminado") {
                 rows.push({
                   fecha: r.fecha || "",
-                  reparacion: r.problema || "",
+                  problema: r.problema || "",
+                  trabajoARealizar: r.trabajoARealizar || "",
+                  trabajoRealizado: r.trabajoRealizado || "",
+                  parte: r.parte || "",
                   maquina,
                   // Las reparaciones se asignan siempre a Zamorano (misma regla
                   // que usan las tarjetas de Pendientes por responsable).
                   responsable: "Zamorano",
-                  tieneRepuestos: (r.repuestos || []).length > 0,
-                  maquinaParada: !!r.maquinaParada,
                   estado: r.estado || "",
                 });
               }
-              (r.repuestos || []).forEach((rep) => {
-                if ((rep.estado || "") !== "Colocado") {
-                  reps.push({
-                    fecha: r.fecha || "",
-                    repuesto: rep.repuesto || "",
-                    cantidad: Number(rep.cantidad) || 0,
-                    maquina,
-                    responsable: rep.responsable || "",
-                    estado: rep.estado || "",
-                  });
-                }
-              });
             });
           });
         }
@@ -109,10 +92,11 @@ function Pendientes({ onVolver }) {
               if (yaEsReparacion.has(clave)) return;
               rows.push({
                 fecha: t.fecha || "",
-                reparacion: t.tarea || "",
+                problema: t.tarea || "",
+                trabajoARealizar: t.trabajoARealizar || "",
+                trabajoRealizado: t.trabajoRealizado || "",
+                parte: t.parte || "",
                 maquina: t.maquina || "-",
-                tieneRepuestos: false,
-                maquinaParada: false,
                 estado: t.estado || "",
                 dePendientes: true,
                 responsable: doc.responsable || "",
@@ -121,9 +105,7 @@ function Pendientes({ onVolver }) {
           });
         }
         rows.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
-        reps.sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
         setFilas(rows);
-        setRepuestos(reps);
       } catch (error) {
         console.error("Error al cargar pendientes:", error);
       } finally {
@@ -134,7 +116,6 @@ function Pendientes({ onVolver }) {
   }, []);
 
   // Opciones de cada filtro, a partir de las filas cargadas.
-  const reparacionesUnicas = useMemo(() => opcionesDe(filas, "reparacion"), [filas]);
   const maquinasUnicas = useMemo(() => opcionesDe(filas, "maquina"), [filas]);
   const responsablesUnicos = useMemo(() => opcionesDe(filas, "responsable"), [filas]);
   const estadosUnicos = useMemo(() => opcionesDe(filas, "estado"), [filas]);
@@ -143,12 +124,13 @@ function Pendientes({ onVolver }) {
     () =>
       filas.filter(
         (f) =>
-          (!filtroReparacion || f.reparacion === filtroReparacion) &&
+          // Buscador de problema: coincidencia parcial, sin mayúsculas, acentos ni espacios de más.
+          normTexto(f.problema).includes(normTexto(filtroProblema)) &&
           (!filtroMaquina || f.maquina === filtroMaquina) &&
           (!filtroResponsable || f.responsable === filtroResponsable) &&
           (!filtroEstado || f.estado === filtroEstado)
       ),
-    [filas, filtroReparacion, filtroMaquina, filtroResponsable, filtroEstado]
+    [filas, filtroProblema, filtroMaquina, filtroResponsable, filtroEstado]
   );
 
   const exportarExcel = () => {
@@ -181,37 +163,22 @@ function Pendientes({ onVolver }) {
 
     const hojaReparaciones = crearHoja(
       "Reparaciones pendientes",
-      ["#", "Fecha", "Reparación", "Máquina", "Responsable", "Repuestos", "Máquina parada", "Estado"],
-      filasFiltradas.map((f, idx) => [
-        { v: idx + 1, t: "n", s: estCentro },
+      ["Fecha", "Máquina", "Problema", "Trabajo a realizar", "Trabajo realizado", "Parte", "Responsable", "Estado"],
+      filasFiltradas.map((f) => [
         { v: fmtFecha(f.fecha), t: "s", s: estCentro },
-        { v: f.reparacion || "", t: "s", s: estIzq },
         { v: f.maquina || "", t: "s", s: estCentro },
+        { v: f.problema || "", t: "s", s: estIzq },
+        { v: f.trabajoARealizar || "", t: "s", s: estIzq },
+        { v: f.trabajoRealizado || "", t: "s", s: estIzq },
+        { v: f.parte || "", t: "s", s: estCentro },
         { v: f.responsable || "", t: "s", s: estCentro },
-        { v: f.tieneRepuestos ? "Sí" : "No", t: "s", s: estCentro },
-        { v: f.maquinaParada ? "Sí" : "No", t: "s", s: estCentro },
         { v: f.estado || "", t: "s", s: estCentro },
       ]),
-      [{ wch: 5 }, { wch: 14 }, { wch: 36 }, { wch: 18 }, { wch: 20 }, { wch: 12 }, { wch: 14 }, { wch: 14 }]
-    );
-
-    const hojaRepuestos = crearHoja(
-      "Repuestos pendientes",
-      ["Fecha", "Repuesto", "Cantidad", "Máquina", "Responsable", "Estado"],
-      repuestos.map((r) => [
-        { v: fmtFecha(r.fecha), t: "s", s: estCentro },
-        { v: r.repuesto || "", t: "s", s: estIzq },
-        { v: Number(r.cantidad) || 0, t: "n", s: estCentro },
-        { v: r.maquina || "", t: "s", s: estCentro },
-        { v: r.responsable || "", t: "s", s: estCentro },
-        { v: r.estado || "", t: "s", s: estCentro },
-      ]),
-      [{ wch: 14 }, { wch: 32 }, { wch: 12 }, { wch: 18 }, { wch: 20 }, { wch: 14 }]
+      [{ wch: 14 }, { wch: 18 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 16 }, { wch: 20 }, { wch: 14 }]
     );
 
     const wb = XLSXStyle.utils.book_new();
     XLSXStyle.utils.book_append_sheet(wb, hojaReparaciones, "Reparaciones");
-    XLSXStyle.utils.book_append_sheet(wb, hojaRepuestos, "Repuestos");
     XLSXStyle.writeFile(wb, "Pendientes.xlsx");
   };
 
@@ -239,19 +206,15 @@ function Pendientes({ onVolver }) {
         <>
           <div className="d-flex gap-2 mb-3 flex-wrap">
             <div style={{ position: "relative", width: "280px" }}>
-              <Form.Select
+              <Form.Control
                 size="sm"
-                value={filtroReparacion}
-                onChange={(e) => setFiltroReparacion(e.target.value)}
-                style={filtroReparacion ? selectActivo : {}}
-              >
-                <option value="">Reparación (todas)</option>
-                {reparacionesUnicas.map((o) => (
-                  <option key={o} value={o}>{o}</option>
-                ))}
-              </Form.Select>
-              {filtroReparacion && (
-                <span onClick={() => setFiltroReparacion("")} style={estiloX}>✕</span>
+                placeholder="Buscar problema..."
+                value={filtroProblema}
+                onChange={(e) => setFiltroProblema(e.target.value)}
+                style={{ paddingRight: "1.8rem" }}
+              />
+              {filtroProblema && (
+                <span onClick={() => setFiltroProblema("")} style={estiloX}>✕</span>
               )}
             </div>
             <div style={{ position: "relative", width: "220px" }}>
@@ -304,18 +267,18 @@ function Pendientes({ onVolver }) {
             </div>
           </div>
 
-          <div className="mx-auto" style={{ maxHeight: "65vh", overflowY: "auto", overflowX: "auto" }}>
-            <Table striped bordered hover size="sm" className="text-center align-middle mb-0">
+          <div className="mx-auto" style={{ maxHeight: "65vh", overflowY: "auto" }}>
+            <Table striped bordered hover size="sm" className="text-center align-middle mb-0" style={{ tableLayout: "fixed", width: "100%", fontSize: "0.85rem" }}>
               <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
                 <tr>
-                  <th style={{ width: 45 }}>#</th>
-                  <th style={{ width: 100 }}>Fecha</th>
-                  <th style={{ minWidth: 340 }}>Reparación</th>
-                  <th style={{ width: 130 }}>Máquina</th>
-                  <th style={{ width: 130 }}>Responsable</th>
-                  <th style={{ width: 95 }}>Repuestos</th>
-                  <th style={{ width: 100 }}>Máquina parada</th>
-                  <th style={{ width: 115 }}>Estado</th>
+                  <th style={{ width: 90 }}>Fecha</th>
+                  <th style={{ width: 120 }}>Máquina</th>
+                  <th>Problema</th>
+                  <th>Trabajo a realizar</th>
+                  <th>Trabajo realizado</th>
+                  <th style={{ width: 110 }}>Parte</th>
+                  <th style={{ width: 115 }}>Responsable</th>
+                  <th style={{ width: 100 }}>Estado</th>
                 </tr>
               </thead>
               <tbody>
@@ -328,9 +291,9 @@ function Pendientes({ onVolver }) {
                 )}
                 {filasFiltradas.map((f, idx) => (
                   <tr key={idx}>
-                    <td className="text-muted">{idx + 1}</td>
                     <td>{f.fecha ? f.fecha.split("-").reverse().join("/") : "-"}</td>
-                    <td className="text-start" style={{ whiteSpace: "nowrap" }}>
+                    <td>{f.maquina}</td>
+                    <td className="text-start" style={TEXTO_CELDA}>
                       {f.dePendientes && (
                         <span
                           className="badge bg-info text-dark me-1"
@@ -339,55 +302,14 @@ function Pendientes({ onVolver }) {
                           P
                         </span>
                       )}
-                      {f.reparacion || "-"}
+                      {f.problema || "-"}
                     </td>
-                    <td>{f.maquina}</td>
+                    <td className="text-start" style={TEXTO_CELDA}>{f.trabajoARealizar || "-"}</td>
+                    <td className="text-start" style={TEXTO_CELDA}>{f.trabajoRealizado || "-"}</td>
+                    <td>{f.parte || "-"}</td>
                     <td>{f.responsable || "-"}</td>
-                    <td style={{ color: f.tieneRepuestos ? "#198754" : "#6c757d", fontWeight: 600 }}>
-                      {f.tieneRepuestos ? "Sí" : "No"}
-                    </td>
-                    <td style={{ color: f.maquinaParada ? "#dc3545" : "#6c757d", fontWeight: 600 }}>
-                      {f.maquinaParada ? "Sí" : "No"}
-                    </td>
                     <td style={{ color: COLOR_ESTADO[f.estado] || "#dee2e6", fontWeight: 600 }}>
                       {f.estado || "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-
-          <h4 className="mb-3 text-center mt-5">Repuestos pendientes</h4>
-          <div className="w-75 mx-auto" style={{ maxHeight: "65vh", overflowY: "auto" }}>
-            <Table striped bordered hover size="sm" className="text-center align-middle mb-0">
-              <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
-                <tr>
-                  <th style={{ width: 140 }}>Fecha</th>
-                  <th>Repuesto</th>
-                  <th style={{ width: 110 }}>Cantidad</th>
-                  <th style={{ width: 180 }}>Máquina</th>
-                  <th style={{ width: 180 }}>Responsable</th>
-                  <th style={{ width: 140 }}>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {repuestos.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-muted py-3">
-                      No hay repuestos pendientes
-                    </td>
-                  </tr>
-                )}
-                {repuestos.map((r, idx) => (
-                  <tr key={idx}>
-                    <td>{r.fecha ? r.fecha.split("-").reverse().join("/") : "-"}</td>
-                    <td className="text-start">{r.repuesto || "-"}</td>
-                    <td>{r.cantidad}</td>
-                    <td>{r.maquina}</td>
-                    <td>{r.responsable || "-"}</td>
-                    <td style={{ color: COLOR_ESTADO_REPUESTO[r.estado] || "#dee2e6", fontWeight: 600 }}>
-                      {r.estado || "-"}
                     </td>
                   </tr>
                 ))}

@@ -96,3 +96,15 @@ main {
   background-color: #212529 !important;
   color: #dc2626 !important;
 }
+/* Planilla de Pendientes (botón del foco): casi todo el ancho de la pantalla,
+   para que los textos largos no estiren el alto de las filas. */
+.modal-dialog.modal-planilla {
+  max-width: 96vw;
+}
+
+/* Botones de acción compactos dentro de tablas densas. */
+.btn-compacto {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
