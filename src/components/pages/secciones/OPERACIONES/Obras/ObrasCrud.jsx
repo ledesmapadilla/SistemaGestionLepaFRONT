@@ -135,7 +135,7 @@ const CrudObras = ({
               obrasFiltradas.map((obra) => (
                 <tr key={obra._id}>
                   <td>{obra.razonsocial}</td>
-                  <td>
+                  <td className="text-start">
                     {obra.nombreobra}
                     {obra.descripcion?.trim() && (
                       <span className="ms-2" style={{ fontSize: "0.8em", color: "#adb5bd" }}>{obra.descripcion}</span>
