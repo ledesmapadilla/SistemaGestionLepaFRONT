@@ -14,7 +14,7 @@ import RemitosModal from "../../../secciones/OPERACIONES/Remitos/RemitosModal.js
 
 // Helpers / APIs
 import { listarClientes } from "../../../../../helpers/queriesClientes.js";
-import { listarPrecios as listarPreciosContable } from "../../../../../helpers/queriesPrecios.js";
+import { listarPreciosVigentes as listarPreciosContable } from "../../../../../helpers/queriesPrecios.js";
 import {
   crearObra,
   editarObra,

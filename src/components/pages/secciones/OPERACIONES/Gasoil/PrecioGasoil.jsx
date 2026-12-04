@@ -5,7 +5,8 @@ import AsyncButton from "../../../../shared/AsyncButton.jsx";
 import {
   listarVariables,
   crearVariable,
-  editarVariable,
+  agregarValorVariable,
+  borrarValorVariable,
 } from "../../../../../helpers/queriesVariables.js";
 
 // El precio del gasoil vive en la variable "Gasoil" de Operaciones → Variables,
@@ -96,24 +97,27 @@ const PrecioGasoil = () => {
     setShowEditar(true);
   };
 
-  // Guarda el historial completo: el backend hace findByIdAndUpdate con lo que
-  // le mandemos, así que se manda el array entero ya modificado.
-  const guardarHistorial = async (nuevoHistorial) => {
-    if (variable) {
-      const respuesta = await editarVariable(variable._id, {
-        variable: NOMBRE_VARIABLE,
-        historial: nuevoHistorial,
-      });
-      if (!respuesta?.ok) return null;
-      const data = await respuesta.json();
-      return data.variable;
+  // Se agrega / borra de a un precio (el backend hace $push / $pull), nunca se
+  // manda el historial entero: así no se pisa con lo cargado desde Variables.
+  const agregarAlHistorial = async (item) => {
+    let id = variable?._id;
+    if (!id) {
+      // Puede haberse creado desde otra pantalla después de abrir esta.
+      const resLista = await listarVariables();
+      const lista = resLista?.ok ? await resLista.json() : [];
+      id = lista.find((v) => v.variable === NOMBRE_VARIABLE)?._id;
     }
+    const respuesta = id
+      ? await agregarValorVariable(id, item)
+      : await crearVariable({ variable: NOMBRE_VARIABLE, historial: [item] });
+    if (!respuesta?.ok) return null;
+    const data = await respuesta.json();
+    return data.variable;
+  };
 
-    // Si todavía no existe la variable, se crea con el primer valor.
-    const respuesta = await crearVariable({
-      variable: NOMBRE_VARIABLE,
-      historial: nuevoHistorial,
-    });
+  const quitarDelHistorial = async (itemId) => {
+    if (!variable?._id) return null;
+    const respuesta = await borrarValorVariable(variable._id, itemId);
     if (!respuesta?.ok) return null;
     const data = await respuesta.json();
     return data.variable;
@@ -129,10 +133,11 @@ const PrecioGasoil = () => {
     setErrores(nuevosErrores);
     if (Object.keys(nuevosErrores).length > 0) return;
 
-    const actualizada = await guardarHistorial([
-      ...historial,
-      { valor, fecha, observaciones: observaciones.trim() },
-    ]);
+    const actualizada = await agregarAlHistorial({
+      valor,
+      fecha,
+      observaciones: observaciones.trim(),
+    });
 
     if (!actualizada) {
       Swal.fire({ icon: "error", title: "Error", text: "No se pudo guardar el precio" });
@@ -162,8 +167,7 @@ const PrecioGasoil = () => {
     if (!confirmacion.isConfirmed) return;
 
     // Se compara por _id: dos cargas pueden coincidir en fecha y valor.
-    const nuevoHistorial = historial.filter((h) => String(h._id) !== String(item._id));
-    const actualizada = await guardarHistorial(nuevoHistorial);
+    const actualizada = await quitarDelHistorial(item._id);
 
     if (!actualizada) {
       Swal.fire({ icon: "error", title: "Error", text: "No se pudo borrar el precio" });

@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Spinner } from "react-bootstrap";
 import {
-  crearPrecio as crearPrecioAPI,
-  editarPrecio,
   listarPrecios,
   borrarPrecio as borrarPrecioAPI,
 } from "../../../../../helpers/queriesPrecios.js";
@@ -19,7 +17,11 @@ import PreciosTabla from "./PreciosTabla.jsx";
 import ConsumosGasoilModal from "./ConsumosGasoilModal.jsx";
 import CotizarModal from "./CotizarModal.jsx";
 import DetallePrecioModal from "./DetallePrecioModal.jsx";
-import CrearListaModal from "./CrearListaModal.jsx";
+
+// La tabla se calcula en vivo acá. El backend hace el mismo cálculo
+// (helpers/listaPrecios.js) y guarda una copia en el historial cada vez que
+// cambia una variable, el sueldo del personal o los consumos: si se cambia una
+// fórmula, cambiarla en los dos lados.
 
 const GRUPOS = {
   PC200: ["PC1", "PC2", "PC3", "PC4", "PC5"],
@@ -97,7 +99,6 @@ const Precios = () => {
   const [personal, setPersonal] = useState([]);
   const [showDetalle, setShowDetalle] = useState(false);
   const [detalleData, setDetalleData] = useState(null);
-  const [showCrearLista, setShowCrearLista] = useState(false);
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -134,39 +135,13 @@ const Precios = () => {
       }
       if (respPersonal?.ok) {
         const data = await respPersonal.json();
-        setPersonal(data);
+        // El costo de la mano de obra promedia solo al personal activo.
+        setPersonal(data.filter((p) => p.activo !== false));
       }
       setLoading(false);
     };
     cargarDatos();
   }, []);
-
-  const borrarPrecio = async (id) => {
-    const result = await Swal.fire({
-      title: "¿Eliminar precio?",
-      text: "Esta acción no se puede deshacer",
-      icon: "warning",
-      showCancelButton: true,
-      customClass: { confirmButton: "swal-btn-danger" },
-      confirmButtonText: "Sí, borrar",
-      cancelButtonText: "Cancelar",
-    });
-
-    if (result.isConfirmed) {
-      const respuesta = await borrarPrecioAPI(id);
-
-      if (respuesta?.ok) {
-        setPrecios(precios.filter((p) => p._id !== id));
-
-        Swal.fire({
-          icon: "success",
-          title: "Precio eliminado",
-          timer: 2000,
-          showConfirmButton: false,
-        });
-      }
-    }
-  };
 
   const getUltimoValor = (nombreVar) => {
     const v = variables.find((x) => x.variable === nombreVar);
@@ -327,100 +302,6 @@ const Precios = () => {
     setShowDetalle(true);
   };
 
-  const confirmarCrearLista = async (nombreLista) => {
-    setShowCrearLista(false);
-    const fecha = new Date();
-    const precioGasoil = getUltimoValor("Gasoil");
-    const consumoMoto =
-      Number(consumos.find((c) => c.maquina === "Motoniveladora")?.consumo) || 0;
-    const consumoCarreton =
-      Number(consumos.find((c) => c.maquina === "Carretón chico x km")?.consumo) || 0;
-    const consumoBatea =
-      Number(consumos.find((c) => c.maquina === "Viaje de batea x km")?.consumo) || 0;
-
-    const lista = [
-      {
-        maquina: "PC200",
-        completo: completoPC200.total,
-        sinGasoil: completoPC200.comp1 + completoPC200.comp3,
-        porcentajeTeorico: 100,
-      },
-      {
-        maquina: "Retropala",
-        completo: completoRetropala.total,
-        sinGasoil: completoRetropala.comp1 + completoRetropala.comp3,
-        porcentajeTeorico: 45,
-      },
-      {
-        maquina: "Pala cargadora",
-        completo: completoPala.total,
-        sinGasoil: completoPala.comp1 + completoPala.comp3,
-        porcentajeTeorico: 70,
-      },
-      {
-        maquina: "Motoniveladora",
-        completo: completoPC200.total * 0.75,
-        sinGasoil: completoPC200.total * 0.75 - (consumoMoto * precioGasoil) / 8,
-        porcentajeTeorico: 75,
-      },
-      {
-        maquina: "Camión batea",
-        completo: completoPC200.total * 0.6,
-        sinGasoil: 0,
-        porcentajeTeorico: 60,
-      },
-      {
-        maquina: "Carretón grande",
-        completo: completoPC200.total * 3.85,
-        sinGasoil: 0,
-        porcentajeTeorico: 385,
-      },
-      {
-        maquina: "Carretón chico",
-        completo: precioGasoil * consumoCarreton * 50,
-        sinGasoil: 0,
-        porcentajeTeorico: 300,
-      },
-      {
-        maquina: "Viaje batea",
-        completo: precioGasoil * consumoBatea * 50,
-        sinGasoil: 0,
-        porcentajeTeorico: 5,
-      },
-    ];
-
-    const promesas = lista.map((m) =>
-      crearPrecioAPI({
-        nombre: nombreLista,
-        fecha,
-        maquina: m.maquina,
-        completo: m.completo,
-        sinGasoil: m.sinGasoil,
-        porcentajeReal: completoPC200.total
-          ? Number(((m.completo / completoPC200.total) * 100).toFixed(0))
-          : 0,
-        porcentajeTeorico: m.porcentajeTeorico,
-      })
-    );
-
-    const respuestas = await Promise.all(promesas);
-    const todasOk = respuestas.every((r) => r?.ok);
-
-    if (todasOk) {
-      const resp = await listarPrecios();
-      if (resp?.ok) {
-        const data = await resp.json();
-        setPrecios(data);
-      }
-      Swal.fire({
-        icon: "success",
-        title: "Lista de precios creada",
-        timer: 2000,
-        showConfirmButton: false,
-      });
-    }
-  };
-
   const borrarLista = async (nombre, ids) => {
     const result = await Swal.fire({
       title: `¿Eliminar lista "${nombre}"?`,
@@ -457,6 +338,9 @@ const Precios = () => {
     if (resp?.ok) {
       setConsumos(nuevosConsumos);
       setPorcentajeIndirectos(nuevoPorcentaje);
+      // El backend guardó una lista nueva si cambiaron los precios: refrescar historial.
+      const respPrecios = await listarPrecios();
+      if (respPrecios?.ok) setPrecios(await respPrecios.json());
     }
   };
 
@@ -466,8 +350,6 @@ const Precios = () => {
     <>
       <PreciosTabla
         precios={precios}
-        borrarPrecio={borrarPrecio}
-        onCrearLista={() => setShowCrearLista(true)}
         onBorrarLista={borrarLista}
         onVerDetalle={handleVerDetalle}
         onAbrirConsumos={() => setShowConsumos(true)}
@@ -504,12 +386,6 @@ const Precios = () => {
         onHide={() => setShowCotizar(false)}
         precioPorKm={cotizarPrecioPorKm}
         titulo={cotizarTitulo}
-      />
-      <CrearListaModal
-        show={showCrearLista}
-        onHide={() => setShowCrearLista(false)}
-        onCrear={confirmarCrearLista}
-        nombresExistentes={[...new Set(precios.map((p) => p.nombre).filter(Boolean))]}
       />
       <ConsumosGasoilModal
         show={showConsumos}

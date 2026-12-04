@@ -39,3 +39,28 @@ export const borrarVariable = async (id) => {
     return null;
   }
 };
+
+// El historial se modifica de a un valor (el backend hace $push / $pull): así
+// Variables y la página Gasoil no se pisan si las dos están abiertas.
+// `valores` puede ser un objeto { valor, fecha, observaciones } o un array.
+export const agregarValorVariable = async (id, valores) => {
+  try {
+    const body = Array.isArray(valores) ? { items: valores } : valores;
+    return await authFetch(`${variablesBackend}/${id}/historial`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    console.error("Error al agregar valor a la variable:", error);
+    return null;
+  }
+};
+
+export const borrarValorVariable = async (id, itemId) => {
+  try {
+    return await authFetch(`${variablesBackend}/${id}/historial/${itemId}`, { method: "DELETE" });
+  } catch (error) {
+    console.error("Error al borrar valor de la variable:", error);
+    return null;
+  }
+};

@@ -34,7 +34,8 @@ const VariablesModal = ({
       const variable = variables.find((v) => v._id === variableId);
       const raw = variable?.historial;
       let arr = Array.isArray(raw) ? raw : [];
-      const ordenado = [...arr].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
+      // Más reciente primero.
+      const ordenado = [...arr].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
       setHistorial(ordenado.map((item) => ({ ...item, disabled: true })));
     } else {
       setHistorial([]);
@@ -44,7 +45,8 @@ const VariablesModal = ({
   const agregarFila = () => {
     const today = new Date();
     const hoy = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-    setHistorial([...historial, { valor: "", fecha: hoy, observaciones: "", disabled: false }]);
+    // Arriba de todo, que es donde va lo más reciente.
+    setHistorial([{ valor: "", fecha: hoy, observaciones: "", disabled: false }, ...historial]);
   };
 
   const actualizarFila = (index, campo, value) => {
@@ -64,12 +66,13 @@ const VariablesModal = ({
       const faltaFecha = filasNuevas.some((f) => !f.fecha);
       if (faltaValor || faltaFecha) return;
 
-      const historialArray = historial.map(({ disabled, _id, ...rest }) => ({
-        valor: Number(rest.valor),
-        fecha: rest.fecha,
-        observaciones: rest.observaciones || "",
+      // Solo las filas nuevas: el backend las agrega al historial existente.
+      const nuevos = filasNuevas.map((f) => ({
+        valor: Number(f.valor),
+        fecha: f.fecha,
+        observaciones: f.observaciones || "",
       }));
-      onSubmit({ variable: data.variable, historial: historialArray });
+      onSubmit({ variable: data.variable, nuevos });
     } else {
       onSubmit(data);
     }

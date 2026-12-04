@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import {
   crearVariable,
   editarVariable,
+  agregarValorVariable,
   listarVariables,
   borrarVariable as borrarVariableAPI,
 } from "../../../../../helpers/queriesVariables.js";
@@ -73,11 +74,38 @@ const Variables = () => {
       let dataToSend;
 
       if (editando) {
-        dataToSend = {
-          variable: data.variable,
-          historial: data.historial,
-        };
-        respuesta = await editarVariable(variableId, dataToSend);
+        // Solo se manda lo que cambió: el nombre (si se tocó) y las filas
+        // nuevas, que el backend agrega con $push. Nunca el historial entero,
+        // para no pisar lo cargado desde la página Gasoil.
+        const actual = variables.find((v) => v._id === variableId);
+        const nombre = (data.variable || "").trim();
+        const nuevos = data.nuevos || [];
+        let actualizada = actual;
+
+        if (nombre !== actual?.variable) {
+          const r = await editarVariable(variableId, { variable: nombre });
+          if (!r?.ok) {
+            const err = await r?.json().catch(() => ({}));
+            Swal.fire({ icon: "error", title: "Error", text: err?.msg || "No se pudo guardar la variable" });
+            return;
+          }
+          actualizada = (await r.json()).variable;
+        }
+
+        if (nuevos.length > 0) {
+          const r = await agregarValorVariable(variableId, nuevos);
+          if (!r?.ok) {
+            const err = await r?.json().catch(() => ({}));
+            Swal.fire({ icon: "error", title: "Error", text: err?.msg || "No se pudieron agregar los valores" });
+            return;
+          }
+          actualizada = (await r.json()).variable;
+        }
+
+        setVariables((prev) => prev.map((v) => (v._id === variableId ? actualizada : v)));
+        Swal.fire({ icon: "success", title: "Variable actualizada", timer: 2000, showConfirmButton: false });
+        cerrarModal();
+        return;
       } else {
         const today = new Date();
         const hoy = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
@@ -95,32 +123,20 @@ const Variables = () => {
         Swal.fire({
           icon: "error",
           title: "Error",
-          text: errorData.mensaje || "No se pudo guardar la variable",
+          text: errorData.msg || errorData.mensaje || "No se pudo guardar la variable",
         });
         return;
       }
 
       const resData = await respuesta.json();
 
-      if (editando) {
-        setVariables(
-          variables.map((v) => (v._id === variableId ? resData.variable : v))
-        );
-        Swal.fire({
-          icon: "success",
-          title: "Variable actualizada",
-          timer: 2000,
-          showConfirmButton: false,
-        });
-      } else {
-        setVariables([...variables, resData.variable]);
-        Swal.fire({
-          icon: "success",
-          title: "Variable creada",
-          timer: 2000,
-          showConfirmButton: false,
-        });
-      }
+      setVariables([...variables, resData.variable]);
+      Swal.fire({
+        icon: "success",
+        title: "Variable creada",
+        timer: 2000,
+        showConfirmButton: false,
+      });
 
       cerrarModal();
     } catch (error) {
@@ -224,7 +240,7 @@ const Variables = () => {
             <tbody>
               {(Array.isArray(variableVer?.historial) && variableVer.historial.length > 0) ? (
                 [...variableVer.historial]
-                  .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""))
+                  .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))
                   .map((item, i) => (
                   <tr key={i}>
                     <td>{formatearFecha(item.fecha)}</td>

@@ -35,12 +35,12 @@ const ConsumosGasoilModal = ({
 
   return (
     <Modal show={show} onHide={onHide} centered>
-      <Modal.Header closeButton>
-        <Modal.Title>Consumos Gasoil</Modal.Title>
+      <Modal.Header closeButton className="py-2">
+        <Modal.Title style={{ fontSize: "1.1rem" }}>Consumos Gasoil</Modal.Title>
       </Modal.Header>
 
-      <Modal.Body>
-        <Table bordered hover size="sm" className="text-center align-middle">
+      <Modal.Body className="py-2">
+        <Table bordered hover size="sm" className="text-center align-middle mb-2" style={{ fontSize: "0.9rem" }}>
           <thead className="table-dark">
             <tr>
               <th>Máquina</th>
@@ -62,6 +62,7 @@ const ConsumosGasoilModal = ({
                     <td>{item.maquina}</td>
                     <td>
                       <Form.Control
+                        size="sm"
                         type="number"
                         step="any"
                         min="0"
@@ -77,9 +78,10 @@ const ConsumosGasoilModal = ({
             )}
           </tbody>
         </Table>
-        <div className="d-flex align-items-center gap-2 mt-3">
+        <div className="d-flex align-items-center gap-2 mt-2">
           <Form.Label className="mb-0 fw-normal">Porcentaje indirectos</Form.Label>
           <Form.Control
+            size="sm"
             type="number"
             step="any"
             min="0"
@@ -95,9 +97,10 @@ const ConsumosGasoilModal = ({
         {consumosAparte.map((item) => {
           const realIndex = consumos.findIndex((c) => c.maquinaId === item.maquinaId);
           return (
-            <div key={item.maquinaId} className="d-flex align-items-center gap-2 mt-3">
+            <div key={item.maquinaId} className="d-flex align-items-center gap-2 mt-2">
               <Form.Label className="mb-0 fw-normal">{item.maquina}</Form.Label>
               <Form.Control
+                size="sm"
                 type="number"
                 step="any"
                 min="0"
@@ -113,7 +116,7 @@ const ConsumosGasoilModal = ({
         })}
       </Modal.Body>
 
-      <Modal.Footer className="justify-content-center">
+      <Modal.Footer className="justify-content-center py-2">
         <Button variant="outline-secondary" onClick={onHide}>
           Cancelar
         </Button>

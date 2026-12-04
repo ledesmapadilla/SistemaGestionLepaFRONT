@@ -183,12 +183,12 @@ const PreciosModal = ({
           <Table striped bordered hover className="align-middle text-center">
             <thead className="table-dark">
               <tr>
-                <th>Clasificación *</th>
-                <th>Trabajo o máquina *</th>
+                <th style={{ minWidth: "200px" }}>Clasificación *</th>
+                <th style={{ minWidth: "210px" }}>Trabajo o máquina *</th>
                 <th>Precio (sin IVA)*</th>
                 <th>Unidad *</th>
                 <th>Observaciones</th>
-                <th>Fecha</th>
+                <th>Fecha de vigencia</th>
                 <th></th>
               </tr>
             </thead>
@@ -286,7 +286,7 @@ const PreciosModal = ({
 
                     {/* PRECIO */}
                     <td>
-                      <div className="input-group has-validation">
+                      <div className="input-group">
                         <span className="input-group-text">$</span>
                         <Form.Control
                           type="text"
@@ -297,9 +297,6 @@ const PreciosModal = ({
                           onBlur={() => setFocusadoPrecio(null)}
                           onChange={(e) => cambiarCampo(index, "precio", normalizarPrecio(e.target.value))}
                         />
-                        <Form.Control.Feedback type="invalid">
-                          Ingrese precio
-                        </Form.Control.Feedback>
                       </div>
                     </td>
 

@@ -7,6 +7,11 @@ export const listarPrecios = async () => {
   return authFetch(preciosBackend);
 };
 
+// Solo la lista vigente (la más reciente), sin el historial.
+export const listarPreciosVigentes = async () => {
+  return authFetch(`${preciosBackend}?vigente=1`);
+};
+
 export const crearPrecio = async (precio) => {
   try {
     return await authFetch(preciosBackend, {

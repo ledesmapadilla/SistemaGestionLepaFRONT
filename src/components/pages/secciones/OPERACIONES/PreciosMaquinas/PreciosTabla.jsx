@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Table, Button } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import HistorialPreciosModal from "./HistorialPreciosModal.jsx";
+import { fechaHoraLista } from "./fechaLista.js";
 import XLSXStyle from "xlsx-js-style";
 
 const ORDEN_MAQUINAS = [
@@ -29,8 +30,6 @@ const Monto = ({ valor, onClick }) =>
 
 const PreciosTabla = ({
   precios,
-  borrarPrecio,
-  onCrearLista,
   onVerDetalle,
   onAbrirConsumos,
   completoPC200,
@@ -69,17 +68,11 @@ const PreciosTabla = ({
       }));
   }, [precios]);
 
-  const nombrePrincipal = listasGuardadas.length > 0
-    ? listasGuardadas[0].nombre
-    : new Date()
-        .toLocaleDateString("es-AR", { month: "long", year: "numeric" })
-        .replace(" de ", "-");
-
+  // La lista se guarda sola cada vez que cambia un dato del cálculo (backend,
+  // helpers/listaPrecios.js): la más reciente es la vigente.
   const fechaPrincipal = listasGuardadas.length > 0
-    ? new Date(listasGuardadas[0].fecha).toLocaleDateString("es-AR")
+    ? fechaHoraLista(listasGuardadas[0].fecha)
     : null;
-
-  const listasHistoricas = listasGuardadas.slice(1);
 
   const exportarExcel = () => {
     const headers = ["% Teórico", "Máquina", "Completo", "Sin Gasoil", "% Real"];
@@ -100,7 +93,7 @@ const PreciosTabla = ({
 
     const centerAlign = { horizontal: "center", vertical: "center" };
     const leftAlign = { horizontal: "left", vertical: "center" };
-    const titulo = `Precios - ${nombrePrincipal}${fechaPrincipal ? ` (${fechaPrincipal})` : ""}`;
+    const titulo = `Precios vigentes${fechaPrincipal ? ` (actualizados el ${fechaPrincipal})` : ""}`;
 
     // Fila 1: título
     ws["A1"] = {
@@ -137,7 +130,7 @@ const PreciosTabla = ({
 
     const libro = XLSXStyle.utils.book_new();
     XLSXStyle.utils.book_append_sheet(libro, ws, "Precios");
-    XLSXStyle.writeFile(libro, `Precios_${nombrePrincipal}.xlsx`);
+    XLSXStyle.writeFile(libro, `Precios_${new Date().toLocaleDateString("en-CA")}.xlsx`);
   };
 
   const porcReal = (completo) =>
@@ -159,12 +152,9 @@ const PreciosTabla = ({
       <div className="w-75 mx-auto my-2">
       <div className="position-relative d-flex align-items-center mb-3">
         <h6 className="mb-0 w-100 text-center">
-          Precios - {nombrePrincipal}{fechaPrincipal ? <span className="fw-normal"> ({fechaPrincipal})</span> : ""}
+          Precios vigentes{fechaPrincipal ? <span className="fw-normal text-muted"> (actualizados el {fechaPrincipal})</span> : ""}
         </h6>
         <div className="position-absolute end-0 d-flex gap-2">
-          <Button size="sm" variant="outline-primary" onClick={onCrearLista}>
-            Crear lista precios
-          </Button>
           <Button size="sm" variant="outline-secondary" onClick={() => setShowHistorial(true)}>
             Historial
           </Button>
@@ -233,7 +223,7 @@ const PreciosTabla = ({
       <HistorialPreciosModal
         show={showHistorial}
         onHide={() => setShowHistorial(false)}
-        listas={listasHistoricas}
+        listas={listasGuardadas}
         onBorrarLista={onBorrarLista}
       />
     </>

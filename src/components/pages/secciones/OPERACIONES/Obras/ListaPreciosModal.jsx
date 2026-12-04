@@ -1,5 +1,6 @@
-import React from "react";
-import { Modal, Button, Table } from "react-bootstrap";
+import React, { useEffect, useState } from "react";
+import { Modal, Button, Table, Spinner } from "react-bootstrap";
+import { obtenerHistorialGasoil } from "../../../../../helpers/precioGasoil.js";
 
 const formatoMoneda = (valor) => {
   if (valor === "" || valor === null || valor === undefined) return "";
@@ -10,8 +11,35 @@ const formatoMoneda = (valor) => {
   }).format(Number(valor));
 };
 
+// Precio del gasoil vigente hoy: el de fecha más reciente que no sea futura.
+// Sale de la página Gasoil (variable "Gasoil"); la obra ya no lo guarda.
+const gasoilVigenteHoy = (historial) => {
+  const hoy = new Date().toLocaleDateString("en-CA");
+  const ordenado = (historial || [])
+    .filter((h) => h?.fecha)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return [...ordenado].reverse().find((h) => h.fecha.slice(0, 10) <= hoy) || ordenado.at(-1) || null;
+};
+
+const fechaDMY = (f) => {
+  const [y, m, d] = (f || "").slice(0, 10).split("-");
+  return d ? `${d}/${m}/${y}` : f;
+};
+
 const ListaPreciosModal = ({ show, onClose, precios, nombreObra }) => {
-  
+  const [gasoil, setGasoil] = useState(null);
+  const [cargandoGasoil, setCargandoGasoil] = useState(true);
+
+  useEffect(() => {
+    let vivo = true;
+    obtenerHistorialGasoil().then((historial) => {
+      if (!vivo) return;
+      setGasoil(gasoilVigenteHoy(historial));
+      setCargandoGasoil(false);
+    });
+    return () => { vivo = false; };
+  }, []);
+
   return (
     <Modal show={show} onHide={onClose} size="xl" centered>
       <Modal.Header closeButton>
@@ -56,6 +84,24 @@ const ListaPreciosModal = ({ show, onClose, precios, nombreObra }) => {
               )}
             </tbody>
           </Table>
+        </div>
+
+        <div className="d-flex justify-content-center align-items-center gap-2 mt-2">
+          <span className="text-muted">Precio gasoil</span>
+          <span className="px-3 py-1 border rounded bg-body-tertiary text-nowrap">
+            {cargandoGasoil ? (
+              <Spinner animation="border" size="sm" />
+            ) : gasoil ? (
+              formatoMoneda(gasoil.valor)
+            ) : (
+              "Sin cargar"
+            )}
+          </span>
+          {gasoil && (
+            <span className="text-muted" style={{ fontSize: "0.85rem" }}>
+              vigente desde el {fechaDMY(gasoil.fecha)}
+            </span>
+          )}
         </div>
       </Modal.Body>
 

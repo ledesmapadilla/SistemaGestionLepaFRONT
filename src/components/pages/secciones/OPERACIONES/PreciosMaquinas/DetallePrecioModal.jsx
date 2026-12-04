@@ -165,6 +165,12 @@ const DetallePrecioModal = ({ show, onHide, detalle }) => {
               <span className="fs-6">{labelTotal}</span>
               <span className="fs-5">{formatARS(detalle.total)}</span>
             </div>
+
+            {detalle.maquina === "Carretón grande" && (
+              <p className="text-muted mt-3 mb-0" style={{ fontSize: "0.72rem" }}>
+                El precio cubre hasta {detalle.kmBase || 50} km contando solo los km de ida (no ida + vuelta).
+              </p>
+            )}
           </>
         )}
 
@@ -196,6 +202,10 @@ const DetallePrecioModal = ({ show, onHide, detalle }) => {
               <span className="fs-6">{labelTotal}</span>
               <span className="fs-5">{formatARS(detalle.total)}</span>
             </div>
+
+            <p className="text-muted mt-3 mb-0" style={{ fontSize: "0.72rem" }}>
+              Se cobran {formatNum(detalle.consumoKm)} lts de gasoil por km, contando solo los km de ida (no ida + vuelta).
+            </p>
           </>
         )}
       </Modal.Body>
