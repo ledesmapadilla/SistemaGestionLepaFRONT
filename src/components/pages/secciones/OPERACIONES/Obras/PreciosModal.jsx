@@ -61,38 +61,30 @@ const PreciosModal = ({
   onSave,
   nombreObra,
   editando = false,
-  gasoilAutomatic,
   ultimaListaPrecios = [],
   modalidad = "",
 }) => {
   const [filasOriginales, setFilasOriginales] = useState(0);
 
+  // El gasoil ya no se carga en la lista de precios de la obra: su precio sale
+  // siempre de la página Gasoil (variable "Gasoil", vigente a cada fecha).
   useEffect(() => {
     if (show) {
       setFilasOriginales(editando ? precios.length : 0);
 
       if (precios.length === 0) {
-        const filas = [
-          {
-            clasificacion: "Gasoil",
-            trabajo: "-",
-            precio: gasoilAutomatic != null ? String(gasoilAutomatic) : "",
-            unidad: "lts",
-            observaciones: "",
-            fecha: hoy(),
-          },
-        ];
-        if (modalidad === "Precio cerrado") {
-          filas.push({
-            clasificacion: "Precio cerrado",
-            trabajo: "Precio de la obra",
-            precio: PRECIO_CERRADO_DEFAULT,
-            unidad: "Global",
-            observaciones: "",
-            fecha: hoy(),
-          });
-        }
-        setPrecios(filas);
+        setPrecios([
+          modalidad === "Precio cerrado"
+            ? {
+                clasificacion: "Precio cerrado",
+                trabajo: "Precio de la obra",
+                precio: PRECIO_CERRADO_DEFAULT,
+                unidad: "Global",
+                observaciones: "",
+                fecha: hoy(),
+              }
+            : { clasificacion: "", trabajo: "", precio: "", unidad: "", observaciones: "", fecha: hoy() },
+        ]);
       }
     }
   }, [show]);
@@ -115,35 +107,6 @@ const PreciosModal = ({
     setPrecios((prev) =>
       prev.map((p, i) => {
         if (i === index) {
-          // Lógica especial cuando seleccionamos "Gasoil"
-          if (campo === "clasificacion" && valor === "Gasoil") {
-            const precioReferencia =
-              prev[0]?.clasificacion === "Gasoil" ? prev[0].precio : "";
-
-            return {
-              ...p,
-              clasificacion: valor,
-              trabajo: "-",
-              unidad: "lts",
-              precio: precioReferencia,
-            };
-          }
-
-          // Si cambia de "Gasoil" a otra cosa, limpiamos
-          if (
-            campo === "clasificacion" &&
-            p.clasificacion === "Gasoil" &&
-            valor !== "Gasoil"
-          ) {
-            return {
-              ...p,
-              clasificacion: valor,
-              trabajo: "",
-              unidad: "",
-              precio: "",
-            };
-          }
-
           // Al cambiar entre Alquiler c/gasoil y s/gasoil, recalcular precio con la máquina actual
           if (campo === "clasificacion" && esAlquiler(valor) && p.trabajo) {
             const nombrePrecio = MAQUINA_A_PRECIO[p.trabajo];
@@ -180,28 +143,7 @@ const PreciosModal = ({
           }
 
           // ACTUALIZACIÓN NORMAL
-          const nuevaFila = { ...p, [campo]: valor };
-
-          // SINCRONIZACIÓN: Si estamos editando el PRECIO de la fila 0 (Gasoil Principal),
-          // actualizamos automáticamente cualquier otra fila que también sea Gasoil.
-          if (
-            index === 0 &&
-            campo === "precio" &&
-            p.clasificacion === "Gasoil"
-          ) {
-            setTimeout(() => {
-              setPrecios((listaActual) =>
-                listaActual.map((item, idx) => {
-                  if (idx !== 0 && item.clasificacion === "Gasoil") {
-                    return { ...item, precio: valor };
-                  }
-                  return item;
-                }),
-              );
-            }, 0);
-          }
-
-          return nuevaFila;
+          return { ...p, [campo]: valor };
         }
         return p;
       }),
@@ -254,8 +196,6 @@ const PreciosModal = ({
             <tbody>
               {precios.map((item, index) => {
                 const invalida = !filaValida(item);
-                const esFilaFijaGasoil =
-                  index === 0 && item.clasificacion === "Gasoil";
                 const esFilaExistente = editando && index < filasOriginales;
 
                 if (item.clasificacion === "Precio cerrado") {
@@ -301,7 +241,7 @@ const PreciosModal = ({
                       <Form.Select
                         value={item.clasificacion}
                         isInvalid={!item.clasificacion}
-                        disabled={esFilaFijaGasoil || esFilaExistente}
+                        disabled={esFilaExistente}
                         onChange={(e) =>
                           cambiarCampo(index, "clasificacion", e.target.value)
                         }
@@ -310,7 +250,6 @@ const PreciosModal = ({
                         <option value="Alquiler c/gasoil">Alquiler c/gasoil</option>
                         <option value="Alquiler s/gasoil">Alquiler s/gasoil</option>
                         <option value="Servicio">Servicio</option>
-                        <option value="Gasoil">Gasoil</option>
                       </Form.Select>
                     </td>
 
@@ -337,7 +276,7 @@ const PreciosModal = ({
                           type="text"
                           value={item.trabajo}
                           className="text-center"
-                          disabled={item.clasificacion === "Gasoil" || esFilaExistente}
+                          disabled={esFilaExistente}
                           onChange={(e) =>
                             cambiarCampo(index, "trabajo", e.target.value)
                           }
@@ -387,7 +326,7 @@ const PreciosModal = ({
                           type="text"
                           value={item.unidad}
                           className="text-center"
-                          disabled={item.clasificacion === "Gasoil" || esFilaExistente}
+                          disabled={esFilaExistente}
                           isInvalid={item.precio !== "" && !item.unidad}
                           onChange={(e) =>
                             cambiarCampo(index, "unidad", e.target.value)
@@ -425,15 +364,13 @@ const PreciosModal = ({
 
                     {/* ELIMINAR */}
                     <td>
-                      {!esFilaFijaGasoil && (
-                        <Button
-                          size="sm"
-                          variant="outline-danger"
-                          onClick={() => eliminarFila(index)}
-                        >
-                          ✕
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        variant="outline-danger"
+                        onClick={() => eliminarFila(index)}
+                      >
+                        ✕
+                      </Button>
                     </td>
                   </tr>
                 );

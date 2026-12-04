@@ -14,6 +14,7 @@ import { listarCargasGasoil } from "../../../../../helpers/queriesCargaGasoil.js
 import {
   obtenerHistorialGasoil,
   cargasDeObraValorizadas,
+  precioGasoilVigente,
 } from "../../../../../helpers/precioGasoil.js";
 import "../../../../../styles/verRemitos.css";
 import CostoObraTabla from "./CostoObraTabla"; 
@@ -25,27 +26,6 @@ const estiloEstado = (estado) => {
   if (estado === "Terminada -") return { clase: "text-danger", variante: "outline-danger", label: "Analizada -" };
   if (estado === "Terminada, sin análisis") return { clase: "text-primary", variante: "outline-primary", label: "Sin info" };
   return { clase: "", variante: "outline-primary", label: "Análisis" };
-};
-
-const buscarPrecioVigente = (precios, clasificacion, trabajo, fechaRef) => {
-  const candidatos = precios.filter(
-    (p) => p.clasificacion === clasificacion && (!trabajo || p.trabajo === trabajo)
-  );
-  if (candidatos.length === 0) return null;
-  if (candidatos.length === 1) return candidatos[0];
-
-  const ordenados = [...candidatos]
-    .filter((p) => p.fecha)
-    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-
-  const fechaReferencia = new Date(fechaRef);
-
-  if (!isNaN(fechaReferencia.getTime())) {
-    const vigentes = ordenados.filter((p) => new Date(p.fecha) <= fechaReferencia);
-    if (vigentes.length > 0) return vigentes[0];
-  }
-
-  return ordenados.length > 0 ? ordenados[0] : candidatos[0];
 };
 
 const CostosObra = () => {
@@ -189,8 +169,8 @@ const CostosObra = () => {
         return total + (remito.items || []).reduce((acc, item) => {
           const litros = parseFloat(item.gasoil || 0);
           if (litros <= 0) return acc;
-          const precioObj = buscarPrecioVigente(preciosArray, "Gasoil", null, item.fecha);
-          const precioGasoil = precioObj ? parseFloat(precioObj.precio) : 0;
+          // Precio de la página Gasoil vigente a la fecha del ítem (no el de la obra).
+          const precioGasoil = precioGasoilVigente(historialGasoil, item.fecha || remito.fecha);
           return acc + litros * precioGasoil;
         }, 0);
       }, 0);

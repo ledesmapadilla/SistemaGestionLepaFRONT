@@ -6,6 +6,7 @@ import {
   editarGastoAPI,
 } from "../../../../../helpers/queriesGastos";
 import Swal from "sweetalert2";
+import { precioGasoilVigente } from "../../../../../helpers/precioGasoil.js";
 
 const hoy = () => new Date().toLocaleDateString("en-CA");
 
@@ -38,6 +39,7 @@ const GastoModal = ({
   actualizarTabla,
   gastoEditar,
   preciosObra,
+  historialGasoil = [],
 }) => {
   const initialState = {
     fecha: hoy(),
@@ -51,7 +53,9 @@ const GastoModal = ({
   const [formData, setFormData] = useState(initialState);
   const [errors, setErrors] = useState({});
 
-  const listaPreciosObra = preciosObra || [];
+  // Las obras viejas pueden tener una fila "Gasoil" en su lista de precios: se
+  // ignora, el precio del gasoil sale siempre de la página Gasoil.
+  const listaPreciosObra = (preciosObra || []).filter((p) => p.clasificacion !== "Gasoil");
 
 
   useEffect(() => {
@@ -83,6 +87,16 @@ const GastoModal = ({
 
     setFormData((prev) => {
       let nuevosDatos = { ...prev, [name]: value };
+
+      // Gasoil: precio de la página Gasoil vigente a la fecha del gasto. Se
+      // recalcula también si cambia la fecha con el ítem ya elegido.
+      const esGasoil = (name === "item" ? value : prev.item).trim().toLowerCase() === "gasoil";
+      if (esGasoil && (name === "item" || name === "fecha")) {
+        const precio = precioGasoilVigente(historialGasoil, nuevosDatos.fecha);
+        if (precio > 0) nuevosDatos.costoUnitario = String(precio);
+        nuevosDatos.unidad = "lts";
+        return nuevosDatos;
+      }
 
       // Si el usuario está escribiendo en el campo "item"
       if (name === "item") {
@@ -204,14 +218,11 @@ const GastoModal = ({
 
             {/*  LISTA INVISIBLE DE SUGERENCIAS */}
             <datalist id="opciones-precios">
-              {/* Opción manual de Gasoil si existe */}
-              {listaPreciosObra.some((p) => p.clasificacion === "Gasoil") && (
-                <option value="Gasoil" />
-              )}
+              {/* Gasoil siempre: el precio sale de la página Gasoil */}
+              <option value="Gasoil" />
 
               {/* El resto de opciones */}
               {listaPreciosObra
-                .filter((p) => p.clasificacion !== "Gasoil")
                 .map((p, index) => (
                   <option
                     key={index}

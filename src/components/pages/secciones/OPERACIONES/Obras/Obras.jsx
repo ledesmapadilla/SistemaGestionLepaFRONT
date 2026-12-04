@@ -14,7 +14,6 @@ import RemitosModal from "../../../secciones/OPERACIONES/Remitos/RemitosModal.js
 
 // Helpers / APIs
 import { listarClientes } from "../../../../../helpers/queriesClientes.js";
-import { listarVariables } from "../../../../../helpers/queriesVariables.js";
 import { listarPrecios as listarPreciosContable } from "../../../../../helpers/queriesPrecios.js";
 import {
   crearObra,
@@ -89,7 +88,6 @@ const Obras = () => {
   const [showModalRemito, setShowModalRemito] = useState(false);
   const [obraRemito, setObraRemito] = useState(null);
 
-  const [variables, setVariables] = useState([]);
   const [preciosContable, setPreciosContable] = useState([]);
 
   // ==================== EFFECTS ====================
@@ -114,17 +112,6 @@ const Obras = () => {
       }
     };
     cargarClientes();
-  }, []);
-
-  useEffect(() => {
-    const cargarVariables = async () => {
-      const resp = await listarVariables();
-      if (resp?.ok) {
-        const data = await resp.json();
-        setVariables(data);
-      }
-    };
-    cargarVariables();
   }, []);
 
   useEffect(() => {
@@ -341,8 +328,10 @@ const Obras = () => {
       ...obra,
       fecha: obra.fecha ? obra.fecha.substring(0, 10) : "",
     });
+    // Las obras viejas traen una fila "Gasoil": ya no se usa (el precio sale de
+    // la página Gasoil), así que no se muestra y se descarta al guardar.
     setPrecios(
-      (obra.precio || []).map((p) =>
+      (obra.precio || []).filter((p) => p.clasificacion !== "Gasoil").map((p) =>
         p.clasificacion === "Precio cerrado"
           ? { ...p, precio: (p.precio && p.precio !== 0) ? String(p.precio) : "", observaciones: (p.observaciones === "-") ? "" : (p.observaciones || "") }
           : p
@@ -400,16 +389,6 @@ const Obras = () => {
     return ordenadas.length > 0 ? ordenadas[0].items : [];
   }, [preciosContable]);
 
-  const getGasoilParaFecha = (fechaObra) => {
-    const varGasoil = variables.find((v) => v.variable === "Gasoil");
-    if (!varGasoil || !Array.isArray(varGasoil.historial) || varGasoil.historial.length === 0) return "";
-    const historial = [...varGasoil.historial].sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
-    if (!fechaObra) return historial[historial.length - 1].valor;
-    const anteriores = historial.filter((h) => h.fecha && h.fecha <= fechaObra);
-    if (anteriores.length > 0) return anteriores[anteriores.length - 1].valor;
-    return historial[0].valor;
-  };
-
   const abrirModalPrecios = () => {
     setPreciosDraft(precios);
     setShowPrecioModal(true);
@@ -421,7 +400,7 @@ const Obras = () => {
 
   const verPrecios = (obra) => {
     setObraSeleccionada(obra);
-    setPreciosSeleccionados(obra.precio || []);
+    setPreciosSeleccionados((obra.precio || []).filter((p) => p.clasificacion !== "Gasoil"));
     setShowListaPrecios(true);
   };
 
@@ -514,7 +493,6 @@ const Obras = () => {
         onCancel={() => setShowPrecioModal(false)}
         onSave={guardarModalPrecios}
         editando={editando}
-        gasoilAutomatic={getGasoilParaFecha(watch("fecha"))}
         ultimaListaPrecios={ultimaListaPrecios}
         modalidad={watch("modalidad")}
       />

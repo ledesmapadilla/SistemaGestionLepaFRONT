@@ -17,23 +17,9 @@ import { listarCargasGasoil } from "../../../../../helpers/queriesCargaGasoil.js
 import {
   obtenerHistorialGasoil,
   cargasDeObraValorizadas,
+  precioGasoilVigente,
 } from "../../../../../helpers/precioGasoil.js";
 import { mismoTexto, unicosTexto } from "../../../../../helpers/normTexto.js";
-
-const buscarPrecioVigente = (precios, clasificacion, trabajo, fechaRef) => {
-  const candidatos = precios.filter(
-    (p) => p.clasificacion === clasificacion && (!trabajo || p.trabajo === trabajo)
-  );
-  if (candidatos.length === 0) return null;
-  if (candidatos.length === 1) return candidatos[0];
-
-  const fechaReferencia = new Date(fechaRef);
-  const vigentes = candidatos
-    .filter((p) => p.fecha && new Date(p.fecha) <= fechaReferencia)
-    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-
-  return vigentes.length > 0 ? vigentes[0] : candidatos[0];
-};
 
 // Los gastos cargados antes de que existiera el campo `fecha` no lo tienen:
 // para esos se usa la fecha de carga.
@@ -70,6 +56,7 @@ const GastoTabla = () => {
 
   const [loading, setLoading] = useState(true);
   const [gastos, setGastos] = useState([]);
+  const [historialGasoilEstado, setHistorialGasoilEstado] = useState([]);
   // Items elegidos en el filtro; vacío = todos.
   const [itemsFiltro, setItemsFiltro] = useState([]);
   // Filas marcadas con el punto rojo para sumar (solo en pantalla, no se guarda).
@@ -155,6 +142,7 @@ const GastoTabla = () => {
         }));
       });
       setPagosProveedoresObra(pagosObra);
+      setHistorialGasoilEstado(historialGasoil);
 
       // --- CÁLCULO GASOIL POR FECHA ---
       // Dos orígenes: los remitos viejos, que traían los litros en el ítem, y el
@@ -166,8 +154,8 @@ const GastoTabla = () => {
         (remito.items || []).forEach((item) => {
           const litros = Number(item.gasoil || 0);
           if (litros <= 0) return;
-          const precioObj = buscarPrecioVigente(preciosObra, "Gasoil", null, item.fecha);
-          const precioGasoilItem = precioObj ? parseFloat(precioObj.precio) : 0;
+          // Precio de la página Gasoil vigente a la fecha del ítem (no el de la obra).
+          const precioGasoilItem = precioGasoilVigente(historialGasoil, item.fecha || remito.fecha);
 
           detalleCargasGasoil.push({
             fecha: item.fecha,
@@ -733,6 +721,7 @@ const GastoTabla = () => {
         }}
         obra={obraId}
         preciosObra={preciosObra}
+        historialGasoil={historialGasoilEstado}
         actualizarTabla={cargarDatos}
         gastoEditar={gastoEditar}
       />
