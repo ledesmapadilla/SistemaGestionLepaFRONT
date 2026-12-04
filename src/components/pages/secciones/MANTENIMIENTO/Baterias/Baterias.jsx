@@ -16,8 +16,7 @@ import XLSXStyle from "xlsx-js-style";
 import { normTexto } from "../../../../../helpers/normTexto.js";
 
 const hoy = () => new Date().toLocaleDateString("en-CA");
-const VACIO_ALTA  = { nombreBateria: "", marca: "", fecha: hoy() };
-const VACIO_NUEVA = { bateria: "", maquina: "", fecha: hoy(), observaciones: "" };
+const VACIO_NUEVA = { bateria: "", marca: "", maquina: "", fecha: hoy(), observaciones: "" };
 
 // Máquinas que no llevan batería propia (mismo criterio que el select de "Nueva batería").
 const MAQUINAS_SIN_BATERIA = ["batea 1", "batea 2", "carreton grande", "carretón grande", "carreton chico", "carretón chico"];
@@ -59,11 +58,6 @@ export default function Baterias() {
   const [catalogo, setCatalogo]   = useState([]);
   const [maquinas, setMaquinas]   = useState([]);
   const [cargando, setCargando]   = useState(true);
-
-  // Modal Alta
-  const [showAlta, setShowAlta]           = useState(false);
-  const [formAlta, setFormAlta]           = useState(VACIO_ALTA);
-  const [guardandoAlta, setGuardandoAlta] = useState(false);
 
   // Modal Listado
   const [showListado, setShowListado] = useState(false);
@@ -118,42 +112,6 @@ export default function Baterias() {
 
   useEffect(() => { cargar(); }, []);
 
-  // ── Alta de batería ──────────────────────────────────────────────
-  const abrirAlta = () => {
-    const numeros = catalogo.map((b) => parseInt(b.nombreBateria, 10)).filter((n) => !isNaN(n));
-    const siguiente = numeros.length > 0 ? String(Math.max(...numeros) + 1) : "1";
-    setFormAlta({ ...VACIO_ALTA, nombreBateria: siguiente });
-    setShowAlta(true);
-  };
-  const cerrarAlta = () => { setShowAlta(false); setFormAlta(VACIO_ALTA); };
-
-  const guardarAlta = async () => {
-    if (!formAlta.nombreBateria.trim()) return Swal.fire("Atención", "El nombre es obligatorio.", "warning");
-    if (!formAlta.marca.trim())         return Swal.fire("Atención", "La marca es obligatoria.", "warning");
-    if (!formAlta.fecha)                return Swal.fire("Atención", "La fecha es obligatoria.", "warning");
-
-    const yaExiste = catalogo.some(
-      (b) => b.nombreBateria.toLowerCase().trim() === formAlta.nombreBateria.toLowerCase().trim()
-    );
-    if (yaExiste) return Swal.fire("Atención", "Ya existe una batería con ese nombre.", "warning");
-
-    setGuardandoAlta(true);
-    try {
-      const res = await crearBateria(formAlta);
-      if (res?.ok) {
-        const data = await res.json();
-        setCatalogo((prev) => [data.bateria, ...prev]);
-        cerrarAlta();
-        Swal.fire({ icon: "success", title: "Batería dada de alta", timer: 1500, showConfirmButton: false });
-      } else {
-        const err = await res.json().catch(() => ({}));
-        Swal.fire("Error", err.msg || "No se pudo dar de alta la batería.", "error");
-      }
-    } finally {
-      setGuardandoAlta(false);
-    }
-  };
-
   // ── Borrar del catálogo ─────────────────────────────────────────
   const eliminarDelCatalogo = async (id) => {
     const { isConfirmed } = await Swal.fire({
@@ -173,35 +131,63 @@ export default function Baterias() {
     }
   };
 
-  // ── Nueva batería ───────────────────────────────────────────────
-  const abrirNueva  = () => { setFormNueva({ bateria: "", maquina: "", fecha: hoy(), observaciones: "" }); setShowNueva(true); };
-  const cerrarNueva = () => { setShowNueva(false); setFormNueva({ bateria: "", maquina: "", fecha: hoy(), observaciones: "" }); };
+  // ── Nueva batería (alta en catálogo + registro en la tabla) ─────
+  const abrirNueva = () => {
+    const numeros = catalogo.map((b) => parseInt(b.nombreBateria, 10)).filter((n) => !isNaN(n));
+    const siguiente = numeros.length > 0 ? String(Math.max(...numeros) + 1) : "1";
+    setFormNueva({ ...VACIO_NUEVA, fecha: hoy(), bateria: siguiente });
+    setShowNueva(true);
+  };
+  const cerrarNueva = () => { setShowNueva(false); setFormNueva(VACIO_NUEVA); };
+
+  // Batería del catálogo con el nombre tipeado (alta vieja sin registro): se reutiliza.
+  const existenteNueva = useMemo(() => {
+    const nombre = formNueva.bateria.trim().toLowerCase();
+    if (!nombre) return null;
+    return catalogo.find((b) => b.nombreBateria.toLowerCase().trim() === nombre) || null;
+  }, [catalogo, formNueva.bateria]);
 
   const guardarNueva = async () => {
-    if (!formNueva.bateria) return Swal.fire("Atención", "Seleccioná una batería.", "warning");
-    if (!formNueva.maquina) return Swal.fire("Atención", "Seleccioná una máquina.", "warning");
-    if (!formNueva.fecha)   return Swal.fire("Atención", "La fecha es obligatoria.", "warning");
+    const nombre = formNueva.bateria.trim();
+    const marca  = formNueva.marca.trim();
+    if (!nombre)                   return Swal.fire("Atención", "El nombre de la batería es obligatorio.", "warning");
+    if (!existenteNueva && !marca) return Swal.fire("Atención", "La marca es obligatoria.", "warning");
+    if (!formNueva.maquina)        return Swal.fire("Atención", "Seleccioná una máquina.", "warning");
+    if (!formNueva.fecha)          return Swal.fire("Atención", "La fecha es obligatoria.", "warning");
 
-    const yaRegistrada = registros.some(
-      (r) => String(r.bateria?._id || r.bateria) === String(formNueva.bateria)
-    );
-    if (yaRegistrada) return Swal.fire("Atención", "Esta batería ya está registrada.", "warning");
+    // Si ya tiene registro en la tabla, es un duplicado.
+    if (existenteNueva && registros.some((r) => String(r.bateria?._id || r.bateria) === String(existenteNueva._id))) {
+      return Swal.fire("Atención", "Esta batería ya está registrada.", "warning");
+    }
 
     setGuardandoNueva(true);
-    const esEspecial = formNueva.maquina === "vendida" || formNueva.maquina === "en galpon";
-    const payload = {
-      bateria: formNueva.bateria,
-      maquina: esEspecial ? null : formNueva.maquina,
-      maquinaLabel: esEspecial ? formNueva.maquina : "",
-      fecha: formNueva.fecha,
-      observaciones: formNueva.observaciones,
-    };
     try {
+      let bateriaId = existenteNueva?._id;
+      let creadaAhora = null;
+      if (!bateriaId) {
+        const resAlta = await crearBateria({ nombreBateria: nombre, marca, fecha: formNueva.fecha });
+        if (!resAlta?.ok) {
+          const err = await resAlta?.json().catch(() => ({}));
+          return Swal.fire("Error", err?.msg || "No se pudo dar de alta la batería.", "error");
+        }
+        creadaAhora = (await resAlta.json()).bateria;
+        bateriaId = creadaAhora._id;
+      }
+
+      const esEspecial = formNueva.maquina === "vendida" || formNueva.maquina === "en galpon";
+      const payload = {
+        bateria: bateriaId,
+        maquina: esEspecial ? null : formNueva.maquina,
+        maquinaLabel: esEspecial ? formNueva.maquina : "",
+        fecha: formNueva.fecha,
+        observaciones: formNueva.observaciones,
+      };
       const res = await crearRegistroBateria(payload);
       if (res?.ok) {
         const data = await res.json();
         const nuevos = [data.registro, ...registros];
         setRegistros(nuevos);
+        if (creadaAhora) setCatalogo((prev) => [creadaAhora, ...prev]);
         cerrarNueva();
         const advertencia = alertaCantidadMaquina(nuevos, data.registro?.maquina?.maquina);
         if (advertencia) {
@@ -210,8 +196,10 @@ export default function Baterias() {
           Swal.fire({ icon: "success", title: "Batería registrada", timer: 1500, showConfirmButton: false });
         }
       } else {
-        const err = await res.json().catch(() => ({}));
-        Swal.fire("Error", err.msg || "No se pudo guardar el registro.", "error");
+        // Si la batería se dio de alta recién, se deshace para no dejarla huérfana en el catálogo.
+        if (creadaAhora) await borrarBateria(creadaAhora._id).catch(() => {});
+        const err = await res?.json().catch(() => ({}));
+        Swal.fire("Error", err?.msg || "No se pudo guardar el registro.", "error");
       }
     } finally {
       setGuardandoNueva(false);
@@ -442,7 +430,6 @@ export default function Baterias() {
 
       <div className="d-flex justify-content-between mb-2">
         <div className="d-flex gap-2">
-          <Button size="sm" variant="outline-success" onClick={abrirAlta}>+ Alta de batería</Button>
           <Button size="sm" variant="outline-secondary" onClick={() => setShowListado(true)}>Listado baterías</Button>
           <Button size="sm" variant="outline-info" onClick={() => setShowResumen(true)}>Resumen</Button>
         </div>
@@ -611,48 +598,6 @@ export default function Baterias() {
         </Modal.Footer>
       </Modal>
 
-      {/* ── Modal Alta de batería ── */}
-      <Modal show={showAlta} onHide={cerrarAlta} centered size="sm">
-        <Modal.Header closeButton>
-          <Modal.Title>Alta de batería</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Form>
-            <Form.Group className="mb-3 text-center">
-              <Form.Label>Nombre batería <span className="text-danger">*</span></Form.Label>
-              <Form.Control
-                className="w-50 mx-auto text-center"
-                value={formAlta.nombreBateria}
-                onChange={(e) => setFormAlta((p) => ({ ...p, nombreBateria: e.target.value }))}
-              />
-            </Form.Group>
-            <Form.Group className="mb-3 text-center">
-              <Form.Label>Marca <span className="text-danger">*</span></Form.Label>
-              <Form.Control
-                className="w-50 mx-auto text-center"
-                value={formAlta.marca}
-                onChange={(e) => setFormAlta((p) => ({ ...p, marca: e.target.value }))}
-              />
-            </Form.Group>
-            <Form.Group className="mb-3 text-center">
-              <Form.Label>Fecha <span className="text-danger">*</span></Form.Label>
-              <Form.Control
-                type="date"
-                className="w-50 mx-auto text-center"
-                value={formAlta.fecha}
-                onChange={(e) => setFormAlta((p) => ({ ...p, fecha: e.target.value }))}
-              />
-            </Form.Group>
-          </Form>
-        </Modal.Body>
-        <Modal.Footer className="justify-content-center">
-          <Button variant="outline-secondary" onClick={cerrarAlta}>Cancelar</Button>
-          <Button variant="outline-success" onClick={guardarAlta} disabled={guardandoAlta}>
-            {guardandoAlta ? <Spinner size="sm" animation="border" /> : "Dar de alta"}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-
       {/* ── Modal Listado baterías ── */}
       <Modal show={showListado} onHide={() => setShowListado(false)} centered>
         <Modal.Header closeButton>
@@ -701,17 +646,22 @@ export default function Baterias() {
         <Modal.Body>
           <Form>
             <Form.Group className="mb-3 text-center">
-              <Form.Label>Batería <span className="text-danger">*</span></Form.Label>
-              <Form.Select
-                className="w-50 mx-auto"
+              <Form.Label>Nombre batería <span className="text-danger">*</span></Form.Label>
+              <Form.Control
+                className="w-50 mx-auto text-center"
                 value={formNueva.bateria}
                 onChange={(e) => setFormNueva((p) => ({ ...p, bateria: e.target.value }))}
-              >
-                <option value="">Seleccionar...</option>
-                {catalogo.map((b) => (
-                  <option key={b._id} value={b._id}>{b.nombreBateria} — {b.marca}</option>
-                ))}
-              </Form.Select>
+              />
+            </Form.Group>
+            <Form.Group className="mb-3 text-center">
+              <Form.Label>Marca {!existenteNueva && <span className="text-danger">*</span>}</Form.Label>
+              <Form.Control
+                className="w-50 mx-auto text-center"
+                value={existenteNueva ? existenteNueva.marca : formNueva.marca}
+                disabled={!!existenteNueva}
+                onChange={(e) => setFormNueva((p) => ({ ...p, marca: e.target.value }))}
+              />
+              {existenteNueva && <Form.Text className="text-muted">Batería ya dada de alta</Form.Text>}
             </Form.Group>
             <Form.Group className="mb-3 text-center">
               <Form.Label>Máquina <span className="text-danger">*</span></Form.Label>
