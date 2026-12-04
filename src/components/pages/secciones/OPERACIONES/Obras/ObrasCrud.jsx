@@ -135,7 +135,12 @@ const CrudObras = ({
               obrasFiltradas.map((obra) => (
                 <tr key={obra._id}>
                   <td>{obra.razonsocial}</td>
-                  <td>{obra.nombreobra}</td>
+                  <td>
+                    {obra.nombreobra}
+                    {obra.descripcion?.trim() && (
+                      <span className="ms-2" style={{ fontSize: "0.8em", color: "#adb5bd" }}>{obra.descripcion}</span>
+                    )}
+                  </td>
                   <td>{obra.contacto}</td>
                   <td style={{ whiteSpace: "nowrap" }} className={obra.estado === "Terminada +" ? "text-success" : (obra.estado === "Terminada -" || obra.estado === "Terminada (-)") ? "text-danger" : obra.estado === "Terminada, sin análisis" ? "text-primary" : ""}>{obra.estado}</td>
                   <td className="d-flex gap-1 justify-content-center align-items-center">
