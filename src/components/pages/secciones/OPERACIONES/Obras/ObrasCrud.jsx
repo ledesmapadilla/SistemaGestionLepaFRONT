@@ -136,7 +136,7 @@ const CrudObras = ({
                 <tr key={obra._id}>
                   <td>{obra.razonsocial}</td>
                   <td className="text-start">
-                    {obra.nombreobra}
+                    <span style={{ color: "#ffffff" }}>{obra.nombreobra}</span>
                     {obra.descripcion?.trim() && (
                       <span className="ms-2" style={{ fontSize: "0.8em", color: "#adb5bd" }}>{obra.descripcion}</span>
                     )}
