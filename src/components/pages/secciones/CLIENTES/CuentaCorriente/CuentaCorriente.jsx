@@ -24,7 +24,7 @@ const CuentaCorriente = () => {
   const [loadingCliente, setLoadingCliente] = useState(false);
   const [filtroCliente, setFiltroCliente] = useState("");
   const [filtroObra, setFiltroObra] = useState("");
-  // Switch de la vista resumen: true = solo clientes con deuda (saldo > 0),
+  // Switch de la vista resumen: true = solo clientes con saldo distinto de 0,
   // false = todos los clientes.
   const [soloConDeuda, setSoloConDeuda] = useState(true);
 
@@ -83,9 +83,10 @@ const CuentaCorriente = () => {
     });
   }, [todos, clientes]);
 
-  // Resumen filtrado por el switch: con deuda (saldo > 0) o todos.
+  // Resumen filtrado por el switch: con deuda (saldo distinto de 0, incluye
+  // saldo a favor) o todos.
   const resumenFiltrado = useMemo(
-    () => (soloConDeuda ? resumenPorCliente.filter((r) => r.saldo > 0) : resumenPorCliente),
+    () => (soloConDeuda ? resumenPorCliente.filter((r) => r.saldo > 0.01 || r.saldo < -0.01) : resumenPorCliente),
     [resumenPorCliente, soloConDeuda]
   );
 
