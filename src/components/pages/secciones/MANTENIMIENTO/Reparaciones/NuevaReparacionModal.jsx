@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Modal, Button, Form, Row, Col } from "react-bootstrap";
 import { useForm } from "react-hook-form";
 import AsyncButton from "../../../../shared/AsyncButton";
-import { PARTES, ESTADOS } from "../../PENDIENTES/pendientesUtils";
+import { PARTES, ESTADOS, RESPONSABLES } from "../../PENDIENTES/pendientesUtils";
 
 const valoresIniciales = () => ({
   fecha: new Date().toLocaleDateString("en-CA"),
@@ -10,6 +10,7 @@ const valoresIniciales = () => ({
   trabajoARealizar: "",
   trabajoRealizado: "",
   parte: "",
+  responsable: "Zamorano",
   estado: "Pendiente",
 });
 
@@ -46,7 +47,7 @@ function NuevaReparacionModal({ show, onHide, onGuardar, maquina }) {
       <Form onSubmit={handleSubmit(onSubmit)}>
         <Modal.Body>
           <Row>
-            <Col md={4}>
+            <Col md={3}>
               <Form.Group className="mb-3">
                 <Form.Label className="d-block text-center">Fecha*</Form.Label>
                 <Form.Control
@@ -57,7 +58,7 @@ function NuevaReparacionModal({ show, onHide, onGuardar, maquina }) {
                 <Form.Text className="text-danger d-block text-center">{errors.fecha?.message}</Form.Text>
               </Form.Group>
             </Col>
-            <Col md={4}>
+            <Col md={3}>
               <Form.Group className="mb-3">
                 <Form.Label className="d-block text-center">Parte*</Form.Label>
                 <Form.Select
@@ -72,7 +73,17 @@ function NuevaReparacionModal({ show, onHide, onGuardar, maquina }) {
                 <Form.Text className="text-danger d-block text-center">{errors.parte?.message}</Form.Text>
               </Form.Group>
             </Col>
-            <Col md={4}>
+            <Col md={3}>
+              <Form.Group className="mb-3">
+                <Form.Label className="d-block text-center">Responsable</Form.Label>
+                <Form.Select className="text-center" {...register("responsable")}>
+                  {RESPONSABLES.map((r) => (
+                    <option key={r.nombre} value={r.nombre}>{r.nombre}</option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+            <Col md={3}>
               <Form.Group className="mb-3">
                 <Form.Label className="d-block text-center">Estado</Form.Label>
                 <Form.Select className="text-center" {...register("estado")}>

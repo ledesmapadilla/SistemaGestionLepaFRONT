@@ -103,8 +103,14 @@ main {
 }
 
 /* Botones de acción compactos dentro de tablas densas. */
-.btn-compacto {
-  padding: 0.1rem 0.4rem;
-  font-size: 0.78rem;
-  line-height: 1.3;
+/* `.btn.btn-compacto` para ganarle a bootstrap.min.css, que se importa después. */
+.btn.btn-compacto {
+  --bs-btn-padding-y: 0.05rem;
+  --bs-btn-padding-x: 0.35rem;
+  --bs-btn-font-size: 0.72rem;
+  --bs-btn-line-height: 1.2;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }

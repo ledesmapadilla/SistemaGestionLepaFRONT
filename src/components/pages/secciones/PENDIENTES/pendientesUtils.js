@@ -99,7 +99,7 @@ export const sabadoDeSemana = (desde) => {
 // ── Lógica compartida entre Pendientes y Tareas para la semana ──
 // Funciones puras: reciben el estado y devuelven el nuevo, sin guardar nada.
 
-// Filas derivadas de reparaciones: las reparaciones se asignan solo a Zamorano;
+// Filas derivadas de reparaciones: van a su responsable (sin dato = Zamorano);
 // los repuestos se asignan a su responsable (Zamorano, Nelson, etc.).
 // El `id` de cada fila es el `origenId` que guardan las tareas de la semana.
 export const derivarFilasReparaciones = (docsReparaciones) => {
@@ -111,7 +111,7 @@ export const derivarFilasReparaciones = (docsReparaciones) => {
       rows.push({
         id: `rep-${maquinaId || nombreMaq}-${r.id || ri}`,
         tipo: "reparacion",
-        responsable: "Zamorano",
+        responsable: r.responsable || r.pendResp || "Zamorano",
         maquinaId,
         reparacionId: r.id,
         reparacionIndex: ri,

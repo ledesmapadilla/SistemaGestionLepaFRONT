@@ -104,7 +104,7 @@ export default function ResumenModal() {
       const maq = doc.maquina?.maquina || "Máquina";
       (doc.reparaciones || []).forEach((r) => {
         rows.push({
-          responsable: "Zamorano",
+          responsable: r.responsable || r.pendResp || "Zamorano",
           tipo: "Reparación",
           fecha: r.fecha,
           maquina: maq,

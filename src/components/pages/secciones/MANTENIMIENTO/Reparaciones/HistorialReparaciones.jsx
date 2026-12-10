@@ -9,11 +9,14 @@ import {
   guardarReparaciones,
 } from "../../../../../helpers/queriesReparaciones";
 import { obtenerTodosPendientes, guardarPendientes } from "../../../../../helpers/queriesPendientes";
-import { PARTES } from "../../PENDIENTES/pendientesUtils";
+import { PARTES, RESPONSABLES } from "../../PENDIENTES/pendientesUtils";
 import { normTexto } from "../../../../../helpers/normTexto";
 
 const ESTADOS = ["Pendiente", "En proceso", "Terminado"];
 const COLOR_ESTADO = { Pendiente: "#6c757d", "En proceso": "#ffc107", Terminado: "#198754" };
+// Reparaciones viejas sin responsable: quedan con Zamorano (regla anterior).
+const RESP_DEFECTO = "Zamorano";
+const respDe = (f) => f.responsable || f.pendResp || RESP_DEFECTO;
 // Celdas de texto largo: respetan los saltos de línea y cortan palabras largas.
 const TEXTO_CELDA = { wordBreak: "break-word", whiteSpace: "pre-wrap" };
 
@@ -25,6 +28,7 @@ const filaVacia = () => ({
   trabajoARealizar: "",
   trabajoRealizado: "",
   parte: "",
+  responsable: RESP_DEFECTO,
   prioridad: "Normal",
   estado: "Pendiente",
   maquinaParada: false,
@@ -306,6 +310,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
       trabajoRealizado: pendEdit.trabajoRealizado || "",
       descripcion: "",
       parte: pendEdit.parte || "",
+      responsable: t.responsable || RESP_DEFECTO,
       prioridad: "Normal",
       estado: pendEdit.estado,
       maquinaParada: false,
@@ -397,8 +402,8 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
 
   const exportarExcel = () => {
     const titulo = `Historial de reparaciones - ${maquina?.maquina || ""}`;
-    const headers = ["Fecha", "Problema", "Trabajo a realizar", "Trabajo realizado", "Parte", "Estado"];
-    const cols = "ABCDEF";
+    const headers = ["Fecha", "Problema", "Trabajo a realizar", "Trabajo realizado", "Parte", "Responsable", "Estado"];
+    const cols = "ABCDEFG";
     const estCentro = { alignment: { horizontal: "center", vertical: "center" } };
     const estIzq = { alignment: { horizontal: "left", vertical: "center" } };
     const estHeader = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "222222" } }, alignment: { horizontal: "center", vertical: "center" } };
@@ -422,12 +427,13 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
       ws[`C${row}`] = { v: r.trabajoARealizar || "", t: "s", s: estIzq };
       ws[`D${row}`] = { v: r.trabajoRealizado || "", t: "s", s: estIzq };
       ws[`E${row}`] = { v: r.parte || "", t: "s", s: estCentro };
-      ws[`F${row}`] = { v: r.estado || "", t: "s", s: estCentro };
+      ws[`F${row}`] = { v: respDe(r), t: "s", s: estCentro };
+      ws[`G${row}`] = { v: r.estado || "", t: "s", s: estCentro };
     });
 
     const lastRow = filasFiltradas.length + 4;
-    ws["!ref"] = `A1:F${Math.max(lastRow, 4)}`;
-    ws["!cols"] = [{ wch: 14 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 16 }, { wch: 14 }];
+    ws["!ref"] = `A1:G${Math.max(lastRow, 4)}`;
+    ws["!cols"] = [{ wch: 14 }, { wch: 36 }, { wch: 36 }, { wch: 36 }, { wch: 16 }, { wch: 16 }, { wch: 14 }];
 
     XLSXStyle.utils.book_append_sheet(wb, ws, "Reparaciones");
     XLSXStyle.writeFile(wb, `HistorialReparaciones_${maquina?.maquina || ""}.xlsx`);
@@ -548,10 +554,11 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
         <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
           <tr>
             <th style={{ width: "9%" }}>Fecha</th>
-            <th style={{ width: "21%" }}>Problema</th>
-            <th style={{ width: "20%" }}>Trabajo a realizar</th>
-            <th style={{ width: "20%" }}>Trabajo realizado</th>
+            <th style={{ width: "18%" }}>Problema</th>
+            <th style={{ width: "17%" }}>Trabajo a realizar</th>
+            <th style={{ width: "17%" }}>Trabajo realizado</th>
             <th style={{ width: "10%" }}>Parte</th>
+            <th style={{ width: "9%" }}>Responsable</th>
             <th style={{ width: "9%" }}>Estado</th>
             <th style={{ width: "11%" }}>Acciones</th>
           </tr>
@@ -559,7 +566,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
         <tbody>
           {filasFiltradas.length === 0 && pendientesFiltradas.length === 0 && (
             <tr>
-              <td colSpan={7} className="text-muted py-3">
+              <td colSpan={8} className="text-muted py-3">
                 Sin reparaciones cargadas
               </td>
             </tr>
@@ -604,6 +611,7 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
                   </Form.Select>
                 ) : t.parte || "-"}
               </td>
+              <td>{t.responsable || "-"}</td>
               <td>
                 {editandoPend ? (
                   <Form.Select size="sm" value={pendEdit.estado} onChange={setPend("estado")}>
@@ -673,6 +681,26 @@ function HistorialReparaciones({ maquina, onVolver, onCambio, abrirRepuestosDe }
                   </Form.Select>
                 ) : (
                   f.parte || "-"
+                )}
+              </td>
+              <td>
+                {editando ? (
+                  <Form.Select
+                    size="sm"
+                    value={respDe(f)}
+                    onChange={(e) => editar(f.id, "responsable", e.target.value)}
+                  >
+                    {!RESPONSABLES.some((r) => r.nombre === respDe(f)) && (
+                      <option value={respDe(f)}>{respDe(f)}</option>
+                    )}
+                    {RESPONSABLES.map((r) => (
+                      <option key={r.nombre} value={r.nombre}>
+                        {r.nombre}
+                      </option>
+                    ))}
+                  </Form.Select>
+                ) : (
+                  respDe(f)
                 )}
               </td>
               <td>

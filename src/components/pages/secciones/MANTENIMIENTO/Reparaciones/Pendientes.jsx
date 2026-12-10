@@ -70,9 +70,9 @@ function Pendientes({ onVolver }) {
                   trabajoRealizado: r.trabajoRealizado || "",
                   parte: r.parte || "",
                   maquina,
-                  // Las reparaciones se asignan siempre a Zamorano (misma regla
-                  // que usan las tarjetas de Pendientes por responsable).
-                  responsable: "Zamorano",
+                  // Responsable de la reparación; las viejas sin dato quedan con
+                  // Zamorano (misma regla que las tarjetas de Pendientes).
+                  responsable: r.responsable || r.pendResp || "Zamorano",
                   estado: r.estado || "",
                 });
               }
