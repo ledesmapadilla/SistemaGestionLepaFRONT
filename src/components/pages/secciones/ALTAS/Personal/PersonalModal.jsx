@@ -42,6 +42,10 @@ const PersonalModal = ({
 }) => {
   const [historial, setHistorial] = useState([]);
   const [activo, setActivo] = useState(true);
+  // Fecha de alta en modo editar: se maneja como `activo`, fuera del form.
+  const [fechaAlta, setFechaAlta] = useState("");
+  const [fechaAltaOriginal, setFechaAltaOriginal] = useState("");
+  const [empresa, setEmpresa] = useState("Lepa");
   const [editandoSemanal, setEditandoSemanal] = useState(false);
   const semanalValor = watch ? watch("semanal") : "";
 
@@ -61,9 +65,15 @@ const PersonalModal = ({
       }
       setHistorial(arr.map((item) => ({ ...item, disabled: true })));
       setActivo(persona?.activo !== false);
+      setFechaAlta(persona?.fechaAlta || "");
+      setFechaAltaOriginal(persona?.fechaAlta || "");
+      setEmpresa(persona?.empresa || "Lepa");
     } else {
+      setEmpresa("Lepa");
       setHistorial([]);
       setActivo(true);
+      setFechaAlta("");
+      setFechaAltaOriginal("");
     }
   }, [show, editando, personalId, personal, unregister]);
 
@@ -111,7 +121,14 @@ const PersonalModal = ({
         fecha: rest.fecha,
         cantJornales: Number(rest.cantJornales) || 0,
       }));
-      onSubmit({ nombre: data.nombre, semanal: semanalArray, activo });
+      // El primer semanal se carga con la fecha de alta: si se mueve la fecha
+      // de alta, ese primer valor la acompaña (solo si coincidían).
+      // Por ahora la fecha de alta no es obligatoria al editar: vacía no se toca.
+      const cambioAlta = !!fechaAlta && fechaAlta !== fechaAltaOriginal;
+      if (cambioAlta && semanalArray[0] && semanalArray[0].fecha === fechaAltaOriginal) {
+        semanalArray[0] = { ...semanalArray[0], fecha: fechaAlta };
+      }
+      onSubmit({ nombre: data.nombre, semanal: semanalArray, activo, fechaAlta, empresa });
     } else {
       onSubmit(data);
     }
@@ -160,6 +177,33 @@ const PersonalModal = ({
             <>
               <Table bordered size="sm" className="align-middle mb-3">
                 <tbody>
+                  <tr>
+                    <td>Fecha de alta</td>
+                    <td>
+                      <Form.Control
+                        size="sm"
+                        type="date"
+                        style={{ maxWidth: "180px" }}
+                        value={fechaAlta}
+                        max={new Date().toLocaleDateString("en-CA")}
+                        onChange={(e) => setFechaAlta(e.target.value)}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Empresa</td>
+                    <td>
+                      <Form.Select
+                        size="sm"
+                        style={{ maxWidth: "180px" }}
+                        value={empresa}
+                        onChange={(e) => setEmpresa(e.target.value)}
+                      >
+                        <option value="Lepa">Lepa</option>
+                        <option value="TodoVial">TodoVial</option>
+                      </Form.Select>
+                    </td>
+                  </tr>
                   <tr>
                     <td>Semanal</td>
                     <td>{formatoMiles(ultimoValor)}</td>

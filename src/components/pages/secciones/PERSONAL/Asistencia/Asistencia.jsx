@@ -26,7 +26,7 @@ const mapearRegistros = (docs) => {
     mapa[doc.fecha] = doc.registros.map((r, i) => ({
       ...r,
       id: r.id || i,
-      remito: r.personal?.toLowerCase().includes("zamorano") || !r.obra || r.obra === "Taller" ? true : r.remito,
+      remito: r.personal?.toLowerCase().includes("zamorano") || !r.obra || r.obra === "Taller" || r.obra === "Vacaciones" ? true : r.remito,
       sale: r.personal?.toLowerCase().includes("zamorano") && !r.sale ? (esSabadoDoc ? "12:00" : "17:00") : r.sale,
     }));
   });

@@ -481,7 +481,7 @@ const DiaAsistencia = () => {
                       const val = e.target.value;
                       setBorrador((prev) => prev.map((r) =>
                         r.id === fila.id
-                          ? { ...r, obra: val, remito: val === "Taller" || val === "" }
+                          ? { ...r, obra: val, remito: val === "Taller" || val === "Vacaciones" || val === "" }
                           : r
                       ));
                     }}
@@ -489,6 +489,7 @@ const DiaAsistencia = () => {
                     <option value="">-</option>
                     <option value="Otras">Otras</option>
                     <option value="Taller">Taller</option>
+                    <option value="Vacaciones">Vacaciones</option>
                     {listaObras.filter((o) => o.estado === "En curso").map((o) => (
                       <option key={o._id} value={o.nombreobra}>{o.nombreobra}</option>
                     ))}

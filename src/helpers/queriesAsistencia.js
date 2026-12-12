@@ -35,6 +35,18 @@ export const listarCompensadasAsistencia = async () => {
   }
 };
 
+// Días con obra "Vacaciones" hasta el fin de `anio`, años anteriores incluidos:
+// [{ fecha, personal, observaciones }]. Alimenta los días tomados y lo
+// pendiente que arrastra la página de Vacaciones.
+export const listarVacacionesAsistencia = async (anio) => {
+  try {
+    return await authFetch(`${URL}?soloVacaciones=true&anio=${anio}`);
+  } catch (error) {
+    console.error("Error al listar vacaciones de asistencia:", error);
+    return null;
+  }
+};
+
 // Todo lo que necesita la pantalla de Asistencia (personal, máquinas, obras,
 // services y el mes) en un solo pedido, para no pagar varios arranques en frío.
 export const listarDatosAsistencia = async (anio, mes) => {

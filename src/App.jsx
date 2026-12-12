@@ -73,6 +73,7 @@ const ImpuestosResumen = lazy(() => import("./components/pages/secciones/CONTABL
 const ImpuestosResumenAnual = lazy(() => import("./components/pages/secciones/CONTABLE/Impuestos/ImpuestosResumenAnual.jsx"));
 const Asistencia = lazy(() => import("./components/pages/secciones/PERSONAL/Asistencia/Asistencia.jsx"));
 const DiaAsistencia = lazy(() => import("./components/pages/secciones/PERSONAL/Asistencia/DiaAsistencia.jsx"));
+const Vacaciones = lazy(() => import("./components/pages/secciones/PERSONAL/Vacaciones/Vacaciones.jsx"));
 const GastosSemanales = lazy(() => import("./components/pages/secciones/PERSONAL/GastosSemanales/GastosSemanales.jsx"));
 const EntregaEPP = lazy(() => import("./components/pages/secciones/PERSONAL/EntregaEPP/EntregaEPP.jsx"));
 const ResumenEPP = lazy(() => import("./components/pages/secciones/PERSONAL/EntregaEPP/ResumenEPP.jsx"));
@@ -227,6 +228,7 @@ function App() {
                       <Route path="/impuestos/:anio/resumen-anual" element={<ImpuestosResumenAnual />} />
                       <Route path="/personal/asistencia" element={<Asistencia />} />
                       <Route path="/personal/asistencia-dia" element={<DiaAsistencia />} />
+                      <Route path="/personal/vacaciones" element={<Vacaciones />} />
                       <Route path="/personal/gastos-semanales" element={<GastosSemanales />} />
                       <Route path="/personal/entrega-epp" element={<EntregaEPP />} />
                       <Route path="/personal/entrega-epp/entregados" element={<ResumenEPP />} />

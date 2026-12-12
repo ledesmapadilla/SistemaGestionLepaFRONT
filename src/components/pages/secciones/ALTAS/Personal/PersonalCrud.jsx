@@ -111,6 +111,8 @@ const Personal = () => {
           nombre: data.nombre,
           semanal: data.semanal,
           activo: data.activo !== undefined ? data.activo : true,
+          ...(data.fechaAlta && { fechaAlta: data.fechaAlta }),
+          ...(data.empresa && { empresa: data.empresa }),
         };
         respuesta = await editarPersonal(personalId, dataToSend);
       } else {
@@ -323,7 +325,12 @@ const Personal = () => {
                     return (
                     <tr key={persona._id}>
                       <td className="text-nowrap">{formatearFecha(persona.fechaAlta)}</td>
-                      <td>{persona.nombre}</td>
+                      <td>
+                        {persona.nombre}
+                        {persona.empresa === "TodoVial" && (
+                          <span title="TodoVial" style={{ color: "#ffc107", marginLeft: 4 }}>*</span>
+                        )}
+                      </td>
                       <td className="text-nowrap">{formatoMiles(valSemanal)}</td>
                       <td className="text-nowrap">{formatoMiles(valorHoraDe(valSemanal, ultimoCantJornales(persona.semanal)))}</td>
                       <td className="text-nowrap">{ultimoCantJornales(persona.semanal) > 0 ? formatoMiles(valSemanal / ultimoCantJornales(persona.semanal)) : "-"}</td>
