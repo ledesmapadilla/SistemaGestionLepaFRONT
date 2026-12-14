@@ -18,7 +18,8 @@ const fmt = (n, unidad) =>
 // Lo usado de cada límite: verde, amarillo desde el 60% y rojo desde el 85%.
 const colorDe = (pct) => (pct >= 85 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#10b981");
 
-export default function TarjetaVercel() {
+// vertical: Vercel arriba y MongoDB abajo, para la columna derecha de Pendientes.
+export default function TarjetaVercel({ vertical = false }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState("");
 
@@ -39,9 +40,13 @@ export default function TarjetaVercel() {
 
   return (
     <div
-      className="d-flex flex-wrap justify-content-center align-items-start mx-auto mt-4"
+      className={
+        vertical
+          ? "d-flex flex-column align-items-stretch"
+          : "d-flex flex-wrap justify-content-center align-items-start mx-auto mt-4"
+      }
       style={{
-        maxWidth: 520,
+        ...(vertical ? { flex: "0 0 250px", width: 250 } : { maxWidth: 520 }),
         gap: 14,
         padding: "10px 12px",
         borderRadius: 12,
@@ -52,7 +57,7 @@ export default function TarjetaVercel() {
       }}
     >
       <div
-        style={{ width: 230 }}
+        style={vertical ? undefined : { width: 230 }}
         title="Lo usado en los últimos 30 días contra el límite del plan gratis de Vercel (toda la cuenta). Si uno se pasa, esa función se pausa hasta que se cumplan 30 días."
       >
         <Titulo icono="bi bi-triangle-fill">Vercel · últimos 30 días</Titulo>
@@ -74,7 +79,11 @@ export default function TarjetaVercel() {
 
       {datos?.base && (
         <div
-          style={{ width: 210, paddingLeft: 14, borderLeft: "1px solid rgba(255, 255, 255, 0.12)" }}
+          style={
+            vertical
+              ? { paddingTop: 12, borderTop: "1px solid rgba(255, 255, 255, 0.12)" }
+              : { width: 210, paddingLeft: 14, borderLeft: "1px solid rgba(255, 255, 255, 0.12)" }
+          }
           title="El tamaño de las bases de Lepa contra los 512 MB del plan gratis de MongoDB Atlas."
         >
           <Titulo icono="bi bi-database-fill">MongoDB · espacio</Titulo>

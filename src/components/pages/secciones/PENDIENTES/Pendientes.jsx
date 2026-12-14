@@ -471,9 +471,13 @@ export default function Pendientes() {
   };
 
   return (
-    <Container className="py-4">
+    <Container className="py-4" style={{ maxWidth: 1240 }}>
       <h2 className="mb-4 fw-bold text-center">Pendientes</h2>
 
+      {/* Tarjetas a la izquierda y, para Nacho, el uso de Vercel/MongoDB a la
+          derecha: así se ve todo sin scroll. En pantallas chicas baja abajo. */}
+      <div className="d-flex flex-wrap justify-content-center align-items-start gap-4">
+      <div style={{ flex: "1 1 560px", maxWidth: 900 }}>
       <Row xs={1} sm={2} md={3} lg={3} className="g-3 mx-auto justify-content-center" style={{ maxWidth: 900 }}>
         {RESPONSABLES.map((r) => {
           const activeTasks = obtenerTareasActivasDeResponsable(r.nombre);
@@ -584,9 +588,11 @@ export default function Pendientes() {
           </Card.Body>
         </Card>
       </div>
+      </div>
 
       {/* ── Uso de Vercel y MongoDB: solo Nacho ── */}
-      {esNacho(usuario) && <TarjetaVercel />}
+      {esNacho(usuario) && <TarjetaVercel vertical />}
+      </div>
 
       {/* ── Modal de tareas del responsable ── */}
       <Modal show={!!modalResp} onHide={cerrar} centered scrollable dialogClassName="modal-planilla">
