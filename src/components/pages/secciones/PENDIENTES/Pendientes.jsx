@@ -14,6 +14,16 @@ import {
   derivarFilasReparaciones, aplicarEdicionDerivada, aplicarTareaAReparaciones,
   aplicarReparacionATareas, docDeMaquina,
 } from "./pendientesUtils";
+import { useAuth } from "../../../../context/AuthContext";
+import TarjetaVercel from "../../../shared/TarjetaVercel";
+
+// El recuadro de uso de Vercel es solo para Nacho (como borrar cheques).
+const esNacho = (usuario) =>
+  String(usuario?.usuario || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .includes("nacho");
 
 // Tareas que se listan en cada tarjeta antes de cortar con la leyenda "+ N tareas más".
 // El tope existe para que el panel entre en una pantalla sin scroll.
@@ -54,6 +64,7 @@ const TEXTO_CELDA = { wordBreak: "break-word", whiteSpace: "pre-wrap" };
 export default function Pendientes() {
   const navigate = useNavigate();
   const pendientesModal = usePendientesModal();
+  const { usuario } = useAuth();
   const [modalResp, setModalResp] = useState(null);   // responsable abierto
   const [tareasPorResp, setTareasPorResp] = useState({});
   // Docs de reparaciones por máquina (fuente de las filas derivadas de Zamorano).
@@ -573,6 +584,9 @@ export default function Pendientes() {
           </Card.Body>
         </Card>
       </div>
+
+      {/* ── Uso de Vercel y MongoDB: solo Nacho ── */}
+      {esNacho(usuario) && <TarjetaVercel />}
 
       {/* ── Modal de tareas del responsable ── */}
       <Modal show={!!modalResp} onHide={cerrar} centered scrollable dialogClassName="modal-planilla">

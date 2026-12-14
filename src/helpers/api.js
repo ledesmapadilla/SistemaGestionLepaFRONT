@@ -38,6 +38,7 @@ export const API = {
   cargasGasoil: `${BASE}/api/cargas-gasoil`,
   filtrosMaquina: `${BASE}/api/filtros-maquina`,
   escalaVacaciones: `${BASE}/api/escala-vacaciones`,
+  usoVercel: `${BASE}/api/uso-vercel`,
   // Sin token: solo lo que usa la página /gasoil/carga del celular.
   publicoGasoil: `${BASE}/api/publico/gasoil`,
 };
