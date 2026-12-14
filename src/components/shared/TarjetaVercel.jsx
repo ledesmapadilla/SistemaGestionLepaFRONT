@@ -5,8 +5,8 @@ import { obtenerUsoVercel } from "../../helpers/queriesUsoVercel";
  * Recuadro de la página Pendientes, solo para Nacho (14/12/2026), copiado de
  * la tarjeta del Tablero de La Martina: lo consumido en Vercel en los últimos
  * 30 días contra los límites del plan gratis, y el tamaño de las bases de Lepa
- * (dbSistemaGestionLEPA + dbTareasMantenimiento) contra los 512 MB de MongoDB
- * Atlas. El back guarda la respuesta una hora. Active CPU no sale por la API
+ * (dbSistemaGestionLEPA + dbTareasMantenimiento, datos + índices, que es lo
+ * que cuenta para el límite) contra los 512 MB de MongoDB Atlas. El back guarda la respuesta una hora. Active CPU no sale por la API
  * de Vercel: se mira en vercel.com › Settings › Usage.
  */
 
@@ -94,9 +94,12 @@ export default function TarjetaVercel({ vertical = false }) {
               <span>{fmt(b.usado, "MB")}</span>
             </div>
           ))}
-          <div className="opacity-50 mt-1" style={{ fontSize: "0.64rem" }}>
-            El límite es de todo el cluster, compartido con otras bases
-          </div>
+          {datos.base.datos != null && (
+            <div className="opacity-50 mt-1" style={{ fontSize: "0.64rem" }}>
+              Datos {fmt(datos.base.datos, "MB")} (lo que muestra Atlas) + índices {fmt(datos.base.indices, "MB")}.
+              Para el límite cuentan los dos.
+            </div>
+          )}
         </div>
       )}
     </div>
