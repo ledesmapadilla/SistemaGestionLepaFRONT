@@ -495,9 +495,9 @@ const Vacaciones = () => {
               <tr>
                 <td className="text-start">− Días tomados</td>
                 <td>
-                  <span onClick={() => setTomadosId(viendo?._id)} title="Tocá para ver el detalle" style={{ cursor: "pointer", padding: "0 6px", display: "inline-block", minWidth: 24 }}>
+                  <Button size="sm" variant="outline-info" onClick={() => setTomadosId(viendo?._id)} title="Ver el detalle de los días tomados" style={{ minWidth: 40, padding: "0 10px" }}>
                     {viendo?.tomados}
-                  </span>
+                  </Button>
                 </td>
                 <td></td>
               </tr>
