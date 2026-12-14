@@ -161,7 +161,7 @@ const Vacaciones = () => {
   useEffect(() => {
     const cargar = async () => {
       const [resP, resE] = await Promise.all([
-        listarPersonal("?campos=nombre,activo,fechaAlta,vacaciones,vacacionesAnio"),
+        listarPersonal("?campos=nombre,activo,empresa,fechaAlta,vacaciones,vacacionesAnio"),
         listarEscalasVacaciones(),
       ]);
       if (resP?.ok) setListaPersonal(await resP.json());
@@ -213,6 +213,7 @@ const Vacaciones = () => {
       return {
         _id: p._id,
         nombre: p.nombre,
+        empresa: p.empresa,
         fechaAlta: p.fechaAlta,
         vacaciones,
         vacacionesAnio: p.vacacionesAnio || [],
@@ -423,7 +424,12 @@ const Vacaciones = () => {
           <tbody>
             {filas.map((f) => (
               <tr key={f._id}>
-                <td className="text-start ps-3">{f.nombre}</td>
+                <td className="text-start ps-3">
+                  {f.nombre}
+                  {f.empresa === "TodoVial" && (
+                    <span title="TodoVial" style={{ color: "#ffc107", marginLeft: 4 }}>*</span>
+                  )}
+                </td>
                 <td>{fmtFecha(f.fechaAlta)}</td>
                 <td>{textoAntiguedad(f.fechaAlta)}</td>
                 <td>{f.pendiente || "-"}</td>
