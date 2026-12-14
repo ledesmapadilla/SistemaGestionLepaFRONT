@@ -476,8 +476,8 @@ export default function Pendientes() {
 
       {/* Tarjetas a la izquierda y, para Nacho, el uso de Vercel/MongoDB a la
           derecha: así se ve todo sin scroll. En pantallas chicas baja abajo. */}
-      <div className="d-flex flex-wrap justify-content-center align-items-start gap-4">
-      <div style={{ flex: "1 1 560px", maxWidth: 900 }}>
+      <div className="d-flex flex-wrap flex-lg-nowrap justify-content-center align-items-start gap-4">
+      <div style={{ flex: "1 1 560px", maxWidth: 900, minWidth: 0 }}>
       <Row xs={1} sm={2} md={3} lg={3} className="g-3 mx-auto justify-content-center" style={{ maxWidth: 900 }}>
         {RESPONSABLES.map((r) => {
           const activeTasks = obtenerTareasActivasDeResponsable(r.nombre);
