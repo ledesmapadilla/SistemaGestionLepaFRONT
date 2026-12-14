@@ -398,7 +398,7 @@ const Vacaciones = () => {
           ))}
         </Form.Select>
         <span style={{ fontSize: "0.85rem", color: "#adb5bd" }}>
-          Días por antigüedad al 31/12: {TRAMOS.map((t, i) => `${t.toLowerCase()}: ${escala[i]}`).join(" - ")}
+          Días por antigüedad al 31/12: {TRAMOS.map((t, i) => `${t.toLowerCase()}: ${escala[i]} días`).join(" - ")}
         </span>
       </div>
 

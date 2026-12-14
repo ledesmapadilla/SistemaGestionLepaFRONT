@@ -131,6 +131,9 @@ function Menu() {
               <NavDropdown.Item as={Link} to="/personal/vacaciones">
                 Vacaciones
               </NavDropdown.Item>
+              <NavDropdown.Item as={Link} to="/personal/cuentas">
+                Cuentas personal
+              </NavDropdown.Item>
               <NavDropdown.Item as={Link} to="/personal/entrega-epp">
                 Entrega de EPP
               </NavDropdown.Item>
