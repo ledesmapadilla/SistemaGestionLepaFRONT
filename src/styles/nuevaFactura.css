@@ -1,0 +1,38 @@
+/* Nueva Factura (clientes): todo más compacto para que la página ocupe menos. */
+.nueva-factura {
+  font-size: 0.85rem;
+}
+
+.nueva-factura .form-label {
+  font-size: 0.8rem;
+  margin-bottom: 0.2rem;
+}
+
+.nueva-factura .form-control,
+.nueva-factura .form-select,
+.nueva-factura .btn,
+.nueva-factura .dropdown-menu,
+.nueva-factura .table {
+  font-size: 0.85rem;
+}
+
+.nueva-factura .form-control,
+.nueva-factura .form-select {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  min-height: 0;
+}
+
+.nueva-factura .btn {
+  padding: 0.25rem 0.6rem;
+}
+
+.nueva-factura .table > :not(caption) > * > * {
+  padding: 0.3rem 0.4rem;
+}
+
+/* Placeholders más tenues, para no confundirlos con un valor cargado. */
+.nueva-factura .form-control::placeholder {
+  color: #6c757d;
+  opacity: 1;
+}

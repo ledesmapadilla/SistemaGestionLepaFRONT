@@ -12,6 +12,14 @@ export const obtenerGastoSemanalPorSemana = async (semana) => {
   }
 };
 
+// Anticipos a cuenta personal del año (extras con efecto "cuenta"):
+// [{ personal, fecha, monto, detalle, semana }].
+export const listarAnticiposPersonal = async (anio) => {
+  const res = await authFetch(`${URL}/anticipos?anio=${anio}`);
+  if (!res?.ok) throw new Error("Error al listar anticipos");
+  return res.json();
+};
+
 export const guardarGastoSemanal = async (semana, registros, proveedores) => {
   try {
     const body = { semana };

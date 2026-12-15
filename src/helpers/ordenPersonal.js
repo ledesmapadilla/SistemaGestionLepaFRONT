@@ -17,6 +17,9 @@ const clave = (s) =>
 const PRIMERO = ["zamorano"];
 const ULTIMO = ["nacho", "agustin"];
 
+// Nacho o Agustín (los dueños): van al final de las listas y fuera de Cuentas personal.
+export const esSocio = (nombre) => ULTIMO.some((n) => clave(nombre).includes(n));
+
 const prioridad = (nombre) => {
   const k = clave(nombre);
   if (PRIMERO.some((n) => k.includes(n))) return 0;

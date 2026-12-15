@@ -140,7 +140,10 @@ const RemitosXClientesObras = () => {
                     title="Ver datos de la obra"
                     onClick={() => verObra(item)}
                   >
-                    {item.nombreObra}
+                    <span style={{ color: "#ffffff" }}>{item.nombreObra}</span>
+                    {item.obraData?.descripcion?.trim() && (
+                      <span className="ms-2" style={{ fontSize: "0.8em", color: "#adb5bd" }}>{item.obraData.descripcion}</span>
+                    )}
                   </td>
                   <td className="">${formatoMiles(item.monto)}</td>
                   <td>{item.cantidadRemitos}</td>

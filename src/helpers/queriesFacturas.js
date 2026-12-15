@@ -9,6 +9,12 @@ export const listarFacturas = async () => {
   return res.json();
 };
 
+export const obtenerFactura = async (id) => {
+  const res = await authFetch(`${facturasBackend}/${id}`);
+  if (!res?.ok) throw new Error("Error al obtener la factura");
+  return res.json();
+};
+
 export const crearFactura = async (factura) => {
   try {
     return await authFetch(facturasBackend, {

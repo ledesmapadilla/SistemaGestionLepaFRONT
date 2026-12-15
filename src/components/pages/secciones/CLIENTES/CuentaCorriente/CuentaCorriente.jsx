@@ -4,6 +4,8 @@ import XLSXStyle from "xlsx-js-style";
 import { useNavigate } from "react-router-dom";
 import { obtenerCuentaCorriente } from "../../../../../helpers/queriesCuentaCorriente";
 import { mismoTexto, unicosTexto } from "../../../../../helpers/normTexto.js";
+import { obtenerFactura } from "../../../../../helpers/queriesFacturas";
+import FacturaDetalleModal from "../Facturacion/FacturaDetalleModal";
 
 const formatoMoneda = (valor) => {
   if (valor === undefined || valor === null) return "-";
@@ -27,6 +29,20 @@ const CuentaCorriente = () => {
   // Switch de la vista resumen: true = solo clientes con saldo distinto de 0,
   // false = todos los clientes.
   const [soloConDeuda, setSoloConDeuda] = useState(true);
+  // Detalle de factura abierto desde la descripción: { id, data, cargando }.
+  const [facturaModal, setFacturaModal] = useState(null);
+
+  const verFactura = async (id) => {
+    setFacturaModal({ id, data: null, cargando: true });
+    let data = null;
+    try {
+      data = await obtenerFactura(id);
+    } catch (error) {
+      console.error(error);
+    }
+    // Si mientras cargaba se cerró o se abrió otra, no pisar.
+    setFacturaModal((prev) => (prev?.id === id ? { id, data, cargando: false } : prev));
+  };
 
   useEffect(() => {
     const cargar = async () => {
@@ -356,7 +372,21 @@ const CuentaCorriente = () => {
                   <tr key={`${m._id}-${m.tipo}`}>
                     <td>{formatearFecha(m.fecha)}</td>
                     <td>{m.tipo === "Cobro" ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>Cobro</span> : m.tipo}</td>
-                    <td>{m.descripcion}</td>
+                    <td>
+                      {m.tipo === "Factura" ? (
+                        <span
+                          role="button"
+                          className="text-info"
+                          style={{ cursor: "pointer", textDecoration: "underline", textUnderlineOffset: "3px" }}
+                          title="Ver detalle de la factura"
+                          onClick={() => verFactura(m._id)}
+                        >
+                          {m.descripcion}
+                        </span>
+                      ) : (
+                        m.descripcion
+                      )}
+                    </td>
                     <td className="text-muted">{(m.obras || []).join(", ") || "-"}</td>
                     <td>{m.debito ? formatoMoneda(m.debito) : "-"}</td>
                     <td>{m.credito ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{formatoMoneda(m.credito)}</span> : "-"}</td>
@@ -370,6 +400,13 @@ const CuentaCorriente = () => {
           </div>
         )
       )}
+
+      <FacturaDetalleModal
+        show={!!facturaModal}
+        factura={facturaModal?.data}
+        cargando={facturaModal?.cargando}
+        onHide={() => setFacturaModal(null)}
+      />
     </div>
   );
 };

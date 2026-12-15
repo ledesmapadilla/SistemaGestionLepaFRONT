@@ -88,6 +88,7 @@ const RemitosSinFacturarInforme = () => {
       const obra = (cliente.obras[nombreObra] ||= {
         nombreObra,
         obraId: remito.obra?._id,
+        descripcion: remito.obra?.descripcion || "",
         monto: 0,
         cantidadRemitos: 0,
         ultimaFecha: "",
@@ -208,7 +209,12 @@ const RemitosSinFacturarInforme = () => {
                             {c.razonSocial}
                           </td>
                         )}
-                        <td className="text-start" style={borde}>{o.nombreObra}</td>
+                        <td className="text-start" style={borde}>
+                          <span style={{ color: "#ffffff" }}>{o.nombreObra}</span>
+                          {o.descripcion.trim() && (
+                            <span className="ms-2" style={{ fontSize: "0.8em", color: "#adb5bd" }}>{o.descripcion}</span>
+                          )}
+                        </td>
                         <td style={borde}>{o.cantidadRemitos}</td>
                         <td className={o.monto > 0 ? "" : "text-success"} style={borde}>
                           ${formatoMiles(o.monto)}

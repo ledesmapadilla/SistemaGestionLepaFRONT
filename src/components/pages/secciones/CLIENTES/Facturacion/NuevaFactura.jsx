@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, forwardRef } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Table, Container, Form, Row, Col, Spinner } from "react-bootstrap";
+import { Button, Table, Container, Form, Row, Col, Spinner, Dropdown } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import AsyncButton from "../../../../shared/AsyncButton";
 import { crearFactura, listarFacturas } from "../../../../../helpers/queriesFacturas";
 import { listarRemitosConFacturado, listarRemitosDisponibles } from "../../../../../helpers/queriesRemitos";
 import { mismoTexto } from "../../../../../helpers/normTexto.js";
+import "../../../../../styles/nuevaFactura.css";
 
 const hoy = new Date().toLocaleDateString("en-CA");
 
@@ -21,6 +22,24 @@ const calcularTotalRemito = (items = []) =>
 
 const formatoMoneda = (valor) =>
   Number(valor).toLocaleString("es-AR", { style: "currency", currency: "ARS" });
+
+// Toggle del desplegable de remitos con el aspecto de un select común (sin la
+// clase dropdown-toggle, que le sumaría una segunda flecha).
+const ToggleSelect = forwardRef(({ children, onClick, disabled }, ref) => (
+  <button
+    ref={ref}
+    type="button"
+    className="form-select text-start"
+    disabled={disabled}
+    onClick={(e) => {
+      e.preventDefault();
+      onClick(e);
+    }}
+  >
+    {children}
+  </button>
+));
+ToggleSelect.displayName = "ToggleSelect";
 
 const NuevaFactura = () => {
   const navigate = useNavigate();
@@ -37,7 +56,11 @@ const NuevaFactura = () => {
   const [remitosSeleccionados, setRemitosSeleccionados] = useState([]);
   const [montosAFacturar, setMontosAFacturar] = useState({});
   const [inputFocusadoId, setInputFocusadoId] = useState(null);
-  const [remitoElegido, setRemitoElegido] = useState("");
+  const [remitosTildados, setRemitosTildados] = useState([]);
+  const [descuentoMonto, setDescuentoMonto] = useState("");
+  const [descuentoObs, setDescuentoObs] = useState("");
+  const [descuentoFocusado, setDescuentoFocusado] = useState(false);
+  const [menuRemitosAbierto, setMenuRemitosAbierto] = useState(false);
   const [obraSeleccionada, setObraSeleccionada] = useState("");
   const [loadingDatos, setLoadingDatos] = useState(true);
   const [numerosExistentes, setNumerosExistentes] = useState([]);
@@ -55,7 +78,12 @@ const NuevaFactura = () => {
   const totalBase =
     Object.values(montosAFacturar).reduce((sum, m) => sum + (Number(m) || 0), 0) * signo;
 
-  const totalEfectivo = totalEditado !== null ? totalEditado * signo : totalBase;
+  // Subtotal de los remitos (sin IVA), editable a mano en el pie de la tabla.
+  const subtotalRemitos = totalEditado !== null ? totalEditado * signo : totalBase;
+  // Descuento/bonificación sin IVA: se resta del subtotal antes del IVA. No
+  // toca lo facturado de cada remito (montosPorRemito), solo el total.
+  const descuento = esNotaCredito ? 0 : Math.max(Number(descuentoMonto) || 0, 0);
+  const totalEfectivo = subtotalRemitos - descuento;
 
   useEffect(() => {
     const cargar = async () => {
@@ -112,7 +140,7 @@ const NuevaFactura = () => {
   useEffect(() => {
     if (!clienteSeleccionado) {
       setRemitosDisponibles([]);
-      setRemitoElegido("");
+      setRemitosTildados([]);
       return;
     }
     const idsSeleccionados = remitosSeleccionados.map((r) => r._id);
@@ -123,33 +151,36 @@ const NuevaFactura = () => {
         !idsSeleccionados.includes(r._id)
     );
     setRemitosDisponibles(filtrados);
-    setRemitoElegido("");
+    setRemitosTildados([]);
   }, [clienteSeleccionado, obraSeleccionada, todosRemitos, remitosSeleccionados]);
 
-  const agregarRemito = () => {
-    if (!remitoElegido) return;
-    const remito = todosRemitos.find((r) => r._id === remitoElegido);
-    if (!remito) return;
-    const totalRem = calcularTotalRemito(remito.items);
-    // Remito sin precio cargado: si se factura queda sellado en $0 y ya no toma
-    // el precio de la obra. Hay que definir el precio antes de facturarlo.
-    if (!esNotaCredito && totalRem <= 0) {
-      Swal.fire({
-        icon: "warning",
-        title: "Remito sin precio",
-        html: `El remito <b>N° ${remito.remito}</b> tiene total <b>$0</b> porque la obra <b>${remito.obra?.nombreobra ?? ""}</b> todavía no tiene el precio cargado.<br><br>Cargá el precio en la obra y volvé a facturar.`,
-      });
-      setRemitoElegido("");
-      return;
-    }
-    // En la NC se propone lo facturado del remito (puede ser una parte del total).
-    const saldo = esNotaCredito
-      ? remito.montoFacturado || totalRem
-      : totalRem - (remito.montoFacturado || 0);
-    setRemitosSeleccionados((prev) => [...prev, remito]);
-    setMontosAFacturar((prev) => ({ ...prev, [remito._id]: saldo }));
+  // Remito sin precio cargado: si se factura queda sellado en $0 y ya no toma
+  // el precio de la obra. No se puede tildar hasta definir el precio.
+  const sinPrecio = (r) => !esNotaCredito && calcularTotalRemito(r.items) <= 0;
+  const tildables = remitosDisponibles.filter((r) => !sinPrecio(r));
+  const todosTildados = tildables.length > 0 && tildables.every((r) => remitosTildados.includes(r._id));
+
+  const alternarTilde = (id) =>
+    setRemitosTildados((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const alternarTodos = () =>
+    setRemitosTildados(todosTildados ? [] : tildables.map((r) => r._id));
+
+  const agregarRemitos = () => {
+    const aAgregar = remitosDisponibles.filter((r) => remitosTildados.includes(r._id) && !sinPrecio(r));
+    if (aAgregar.length === 0) return;
+    const montos = {};
+    aAgregar.forEach((remito) => {
+      const totalRem = calcularTotalRemito(remito.items);
+      // En la NC se propone lo facturado del remito (puede ser una parte del total).
+      montos[remito._id] = esNotaCredito
+        ? remito.montoFacturado || totalRem
+        : totalRem - (remito.montoFacturado || 0);
+    });
+    setRemitosSeleccionados((prev) => [...prev, ...aAgregar]);
+    setMontosAFacturar((prev) => ({ ...prev, ...montos }));
     setTotalEditado(null);
-    setRemitoElegido("");
+    setRemitosTildados([]);
   };
 
   const quitarRemito = (id) => {
@@ -167,6 +198,14 @@ const NuevaFactura = () => {
       Swal.fire({ icon: "warning", title: "Sin remitos", text: "Agregá al menos un remito a la factura" });
       return;
     }
+    if (descuento > 0 && descuento > subtotalRemitos) {
+      Swal.fire({
+        icon: "warning",
+        title: "Descuento mayor al subtotal",
+        text: `El descuento/bonificación (${formatoMoneda(descuento)}) no puede superar el subtotal de los remitos (${formatoMoneda(subtotalRemitos)}).`,
+      });
+      return;
+    }
 
     const payload = {
       fecha: data.fecha,
@@ -180,6 +219,8 @@ const NuevaFactura = () => {
         monto: Number(montosAFacturar[r._id]) || 0,
       })),
       ...(esNotaCredito && { estadoPago: "Pagada", facturaAsociada: data.facturaAsociada || "" }),
+      observaciones: data.observaciones || "",
+      ...(descuento > 0 && { descuento: { monto: descuento, observacion: descuentoObs.trim() } }),
     };
 
     try {
@@ -215,14 +256,14 @@ const NuevaFactura = () => {
   }
 
   return (
-    <Container className="py-4 w-75">
-      <div className="d-flex justify-content-between align-items-center mb-4">
+    <Container className="py-3 w-75 nueva-factura">
+      <div className="d-flex justify-content-between align-items-center mb-3">
         <h6 className="mb-0">Nueva Factura</h6>
         <Button variant="outline-success" onClick={() => navigate("/facturacion")}>Volver</Button>
       </div>
 
       <Form onSubmit={handleSubmit(onSubmit)}>
-        <Row className="mb-3">
+        <Row className="mb-2">
           <Col md={2}>
             <Form.Group>
               <Form.Label>Fecha</Form.Label>
@@ -304,7 +345,7 @@ const NuevaFactura = () => {
         </Row>
 
         {esNotaCredito && (
-          <Row className="mb-3">
+          <Row className="mb-2">
             <Col md={4}>
               <Form.Group>
                 <Form.Label>Factura Asociada</Form.Label>
@@ -335,41 +376,146 @@ const NuevaFactura = () => {
           </Row>
         )}
 
-        <Row className="mb-3 align-items-end">
+        <Row className="mb-2">
           <Col md={6}>
             <Form.Group>
-              <Form.Label>Remito</Form.Label>
-              <Form.Select
-                value={remitoElegido}
-                onChange={(e) => setRemitoElegido(e.target.value)}
-                disabled={!clienteSeleccionado}
+              <Form.Label>Remitos</Form.Label>
+              <Dropdown
+                autoClose="outside"
+                show={menuRemitosAbierto}
+                onToggle={(abierto) => setMenuRemitosAbierto(abierto)}
               >
-                <option value="">
-                  {clienteSeleccionado
-                    ? remitosDisponibles.length === 0
+                <Dropdown.Toggle
+                  as={ToggleSelect}
+                  disabled={!clienteSeleccionado || remitosDisponibles.length === 0}
+                >
+                  {!clienteSeleccionado
+                    ? "Primero elegí un cliente"
+                    : remitosDisponibles.length === 0
                       ? obraSeleccionada
                         ? "Sin remitos con saldo para esta obra"
                         : "Sin remitos con saldo para este cliente"
-                      : "Seleccionar remito..."
-                    : "Primero elegí un cliente"}
-                </option>
-                {remitosDisponibles.map((r) => {
-                  const totalRem = calcularTotalRemito(r.items);
-                  const saldo = totalRem - (r.montoFacturado || 0);
-                  return (
-                    <option key={r._id} value={r._id}>
-                      Remito #{r.remito} — {r.obra?.nombreobra} ({formatearFecha(r.fecha)})
-                      {r.montoFacturado > 0 ? ` · Saldo: ${formatoMoneda(saldo)}` : ""}
-                      {totalRem <= 0 ? " · ⚠ sin precio cargado" : ""}
-                    </option>
-                  );
-                })}
-              </Form.Select>
+                      : remitosTildados.length > 0
+                        ? `${remitosTildados.length} remito(s) tildado(s)`
+                        : "Seleccionar remitos..."}
+                </Dropdown.Toggle>
+                <Dropdown.Menu className="w-100 py-1" style={{ maxHeight: "320px", overflowY: "auto" }}>
+                  <div className="px-3 py-1 border-bottom mb-1">
+                    <Form.Check
+                      type="checkbox"
+                      id="remito-todos"
+                      label="Seleccionar todos"
+                      checked={todosTildados}
+                      disabled={tildables.length === 0}
+                      onChange={alternarTodos}
+                    />
+                  </div>
+                  {remitosDisponibles.map((r) => {
+                    const totalRem = calcularTotalRemito(r.items);
+                    const saldo = totalRem - (r.montoFacturado || 0);
+                    return (
+                      <div key={r._id} className="px-3 py-1">
+                        <Form.Check
+                          type="checkbox"
+                          id={`remito-${r._id}`}
+                          checked={remitosTildados.includes(r._id)}
+                          disabled={sinPrecio(r)}
+                          onChange={() => alternarTilde(r._id)}
+                          label={
+                            <>
+                              Remito #{r.remito} — {r.obra?.nombreobra} ({formatearFecha(r.fecha)})
+                              {r.montoFacturado > 0 ? ` · Saldo: ${formatoMoneda(saldo)}` : ""}
+                              {totalRem <= 0 ? " · ⚠ sin precio cargado" : ""}
+                            </>
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                  <div
+                    className="px-3 pt-2 pb-1 border-top mt-1 d-flex justify-content-end"
+                    style={{ position: "sticky", bottom: 0, background: "var(--bs-dropdown-bg)" }}
+                  >
+                    <Button
+                      variant="outline-success"
+                      size="sm"
+                      onClick={() => {
+                        agregarRemitos();
+                        setMenuRemitosAbierto(false);
+                      }}
+                    >
+                      ✓ OK{remitosTildados.length > 0 ? ` (${remitosTildados.length})` : ""}
+                    </Button>
+                  </div>
+                </Dropdown.Menu>
+              </Dropdown>
             </Form.Group>
           </Col>
-          <Col md={6} className="d-flex justify-content-end gap-2">
+          <Col md={6}>
+            <Form.Group>
+              <Form.Label>Observaciones</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={2}
+                placeholder="Observaciones adicionales (opcional)"
+                {...register("observaciones")}
+              />
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {!esNotaCredito && (
+          <Row className="mb-2">
+            <Col md={3}>
+              <Form.Group>
+                <Form.Label>Descuento / bonificación (sin IVA)</Form.Label>
+                <Form.Control
+                  type="text"
+                  inputMode="decimal"
+                  placeholder={formatoMoneda(0)}
+                  // Con foco se edita el número pelado; al salir se muestra como moneda.
+                  value={
+                    descuentoFocusado
+                      ? descuentoMonto
+                      : descuentoMonto === ""
+                        ? ""
+                        : formatoMoneda(Number(descuentoMonto) || 0)
+                  }
+                  onFocus={(e) => {
+                    setDescuentoFocusado(true);
+                    const el = e.target;
+                    setTimeout(() => el.select(), 0);
+                  }}
+                  onBlur={() => {
+                    setDescuentoFocusado(false);
+                    const val = parseFloat(String(descuentoMonto).replace(",", "."));
+                    setDescuentoMonto(isNaN(val) || val <= 0 ? "" : String(val));
+                  }}
+                  onChange={(e) => setDescuentoMonto(e.target.value.replace(/[^\d.,]/g, ""))}
+                  style={{ textAlign: "right" }}
+                />
+              </Form.Group>
+            </Col>
+            <Col md={9}>
+              <Form.Group>
+                <Form.Label>Observación del descuento</Form.Label>
+                <Form.Control
+                  type="text"
+                  placeholder="Motivo del descuento / bonificación (opcional)"
+                  value={descuentoObs}
+                  onChange={(e) => setDescuentoObs(e.target.value)}
+                />
+              </Form.Group>
+            </Col>
+          </Row>
+        )}
+
+        <Row className="mb-2">
+          <Col md={12} className="d-flex justify-content-end gap-2">
             <Button variant="outline-secondary" onClick={() => navigate("/facturacion")}>Cancelar</Button>
-            <Button variant="outline-primary" onClick={agregarRemito} disabled={!remitoElegido}>+ Agregar Remito</Button>
+            <Button variant="outline-primary" onClick={agregarRemitos} disabled={remitosTildados.length === 0}>
+              + Agregar {remitosTildados.length > 1 ? `${remitosTildados.length} remitos` : "Remito"}
+            </Button>
             <AsyncButton type="submit" variant="outline-success" loading={isSubmitting}>Guardar Factura</AsyncButton>
           </Col>
         </Row>
@@ -461,10 +607,10 @@ const NuevaFactura = () => {
                   <Form.Control
                     type="text"
                     size="sm"
-                    value={totalFocusado ? totalInputStr : formatoMoneda(Math.abs(totalEfectivo))}
+                    value={totalFocusado ? totalInputStr : formatoMoneda(Math.abs(subtotalRemitos))}
                     onFocus={(e) => {
                       setTotalFocusado(true);
-                      setTotalInputStr(String(Math.abs(totalEfectivo)));
+                      setTotalInputStr(String(Math.abs(subtotalRemitos)));
                       const el = e.target;
                       setTimeout(() => el.select(), 0);
                     }}
@@ -479,6 +625,25 @@ const NuevaFactura = () => {
                 </td>
                 <td></td>
               </tr>
+              {descuento > 0 && (
+                <>
+                  <tr>
+                    <td colSpan={4} className="text-end">
+                      Descuento / bonificación (sin IVA):
+                      {descuentoObs.trim() && (
+                        <span className="ms-2 text-muted" style={{ fontSize: "0.8rem" }}>{descuentoObs.trim()}</span>
+                      )}
+                    </td>
+                    <td className="text-warning">− {formatoMoneda(descuento)}</td>
+                    <td></td>
+                  </tr>
+                  <tr>
+                    <td colSpan={4} className="text-end">Neto (sin IVA):</td>
+                    <td>{formatoMoneda(totalEfectivo)}</td>
+                    <td></td>
+                  </tr>
+                </>
+              )}
               <tr>
                 <td colSpan={4} className="text-end">IVA {ivaRate === 0 ? "0%" : "21%"}:</td>
                 <td>{formatoMoneda(Math.abs(totalEfectivo) * ivaRate)}</td>

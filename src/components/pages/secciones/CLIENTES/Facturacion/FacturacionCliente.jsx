@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import { listarFacturas, editarFactura, borrarFactura } from "../../../../../helpers/queriesFacturas";
 import { listarCobros } from "../../../../../helpers/queriesCobros";
 import AsyncButton from "../../../../shared/AsyncButton";
+import FacturaDetalleModal from "./FacturaDetalleModal";
 
 const hoy = new Date().toLocaleDateString("en-CA");
 
@@ -31,9 +32,6 @@ const obrasDeFactura = (f) => {
   const nombres = [...new Set((f.remitos || []).map((r) => r.obra?.nombreobra).filter(Boolean))];
   return nombres.join(", ") || "-";
 };
-
-const calcularTotalRemito = (items = []) =>
-  items.reduce((sum, item) => sum + Number(item.cantidad) * Number(item.precioUnitario), 0);
 
 const FacturacionCliente = () => {
   const navigate = useNavigate();
@@ -183,9 +181,6 @@ const FacturacionCliente = () => {
     return coincideNumero && coincideCliente && coincideEstado;
   });
 
-  const subtotal = facturaVer?.total ?? 0;
-  const ivaRateVer = facturaVer?.tipoFactura === "Factura X" ? 0 : 0.21;
-
   return (
     <Container className="py-4">
       <h6 className="text-center mb-2">Listado de facturas <small className="text-muted">(iva incluido)</small></h6>
@@ -285,66 +280,11 @@ const FacturacionCliente = () => {
       )}
 
       {/* Modal ver detalle */}
-      <Modal show={!!facturaVerId} onHide={() => setFacturaVerId(null)} size="lg" centered>
-        <Modal.Header closeButton>
-          <Modal.Title>
-            Factura {facturaVer?.numeroFactura} — {facturaVer?.cliente}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <div className="d-flex gap-4 mb-3 text-muted small">
-            <span><strong>Fecha:</strong> {formatearFecha(facturaVer?.fecha)}</span>
-            <span><strong>Tipo:</strong> {facturaVer?.tipoFactura}</span>
-            <span><strong>Estado:</strong> {labelEstado(facturaVer?.estadoPago)}</span>
-            {facturaVer?.facturaAsociada && (
-              <span><strong>Factura asociada:</strong> {facturaVer.facturaAsociada}</span>
-            )}
-          </div>
-          <Table striped bordered hover className="text-center align-middle">
-            <thead className="table-dark">
-              <tr>
-                <th>N° Remito</th>
-                <th>Fecha</th>
-                <th>Obra</th>
-                <th>Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(facturaVer?.remitos || []).map((r) => {
-                const entrada = (facturaVer?.montosPorRemito || []).find(
-                  (m) => m.remitoId?.toString() === r._id?.toString()
-                );
-                const montoFila = entrada ? entrada.monto : calcularTotalRemito(r.items);
-                return (
-                  <tr key={r._id}>
-                    <td>{r.remito}</td>
-                    <td>{formatearFecha(r.fecha)}</td>
-                    <td className="text-muted" title={r.obra?.nombreobra}>{r.obra?.nombreobra}</td>
-                    <td>{formatoMoneda(montoFila)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot style={{ borderTop: "2px solid #ffc107" }}>
-              <tr>
-                <td colSpan={3} className="text-end">Subtotal factura:</td>
-                <td>{formatoMoneda(subtotal)}</td>
-              </tr>
-              <tr>
-                <td colSpan={3} className="text-end">IVA {ivaRateVer === 0 ? "0%" : "21%"}:</td>
-                <td>{formatoMoneda(subtotal * ivaRateVer)}</td>
-              </tr>
-              <tr>
-                <td colSpan={3} className="text-end fw-bold">Total factura:</td>
-                <td className="fw-bold">{formatoMoneda(subtotal * (1 + ivaRateVer))}</td>
-              </tr>
-            </tfoot>
-          </Table>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="outline-secondary" onClick={() => setFacturaVerId(null)}>Cerrar</Button>
-        </Modal.Footer>
-      </Modal>
+      <FacturaDetalleModal
+        show={!!facturaVerId}
+        factura={facturaVer}
+        onHide={() => setFacturaVerId(null)}
+      />
 
       {/* Modal editar factura */}
       <Modal show={!!facturaEditar} onHide={() => setFacturaEditar(null)} centered>

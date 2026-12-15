@@ -60,8 +60,20 @@ const normalizarExtras = (extras) => {
   ];
 };
 
+// Efecto "cuenta": anticipo a cuenta personal. Se le paga con el semanal (suma
+// como "Aumenta") y además queda en contra en Cuentas personal (Anticipos).
+const EFECTO_CUENTA = "cuenta";
+const signoExtra = (e) =>
+  e.descuentaAumenta === "aumenta" || e.descuentaAumenta === EFECTO_CUENTA ? 1 : -1;
+const EFECTOS = {
+  aumenta: { label: "Aumenta", color: "#198754" },
+  descuenta: { label: "Descuenta", color: "#dc3545" },
+  [EFECTO_CUENTA]: { label: "A cuenta personal", color: "#0dcaf0" },
+};
+const efectoDe = (e) => EFECTOS[e.descuentaAumenta] || EFECTOS.descuenta;
+
 const netoExtras = (extras) =>
-  normalizarExtras(extras).reduce((s, e) => s + (e.descuentaAumenta === "aumenta" ? 1 : -1) * (Number(e.monto) || 0), 0);
+  normalizarExtras(extras).reduce((s, e) => s + signoExtra(e) * (Number(e.monto) || 0), 0);
 
 // Valor de la hora: jornal (semanal / cantJornales) dividido 8 (la hora de
 // almuerzo de la jornada de 9 hs no se paga). La fórmula vive en semanalUtils,
@@ -294,6 +306,7 @@ const ExtrasModal = ({ show, onHide, personalNombre, extras: extrasInicial, tari
       <Form.Select size="sm" value={form.descuentaAumenta} onChange={(e) => setForm((f) => ({ ...f, descuentaAumenta: e.target.value }))}>
         <option value="aumenta">Aumenta</option>
         <option value="descuenta">Descuenta</option>
+        <option value={EFECTO_CUENTA}>A cuenta personal</option>
       </Form.Select>
     </td>,
     <td key="monto">
@@ -357,8 +370,11 @@ const ExtrasModal = ({ show, onHide, personalNombre, extras: extrasInicial, tari
                 ) : (
                   <tr key={idx}>
                     <td>{e.fecha ? e.fecha.split("-").reverse().join("/") : "-"}</td>
-                    <td style={{ color: e.descuentaAumenta === "aumenta" ? "#198754" : "#dc3545", fontWeight: 600 }}>
-                      {e.descuentaAumenta === "aumenta" ? "Aumenta" : "Descuenta"}
+                    <td style={{ color: efectoDe(e).color, fontWeight: 600 }}>
+                      {efectoDe(e).label}
+                      {e.descuentaAumenta === EFECTO_CUENTA && (
+                        <div className="text-muted" style={{ fontSize: "0.7rem", fontWeight: 400 }}>suma al semanal · va a Cuentas personal</div>
+                      )}
                     </td>
                     <td>{pesos(e.monto)}</td>
                     <td>{e.detalle || "-"}</td>

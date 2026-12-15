@@ -19,7 +19,7 @@ export const listarRemitos = async (estado = "", obraCampos = "") => {
 // cliente (sin el array de precios). Mucho más liviano que listarRemitos().
 export const listarRemitosSinFacturar = async () => {
   const res = await authFetch(
-    `${remitosBackend}?estado=${encodeURIComponent("Sin facturar")}&obraCampos=razonsocial,nombreobra`
+    `${remitosBackend}?estado=${encodeURIComponent("Sin facturar")}&obraCampos=razonsocial,nombreobra,descripcion`
   );
   if (!res?.ok) throw new Error("Error al listar remitos sin facturar");
   return res.json();
