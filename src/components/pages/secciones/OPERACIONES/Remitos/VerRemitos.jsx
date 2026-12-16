@@ -115,7 +115,7 @@ const VerRemitos = () => {
     [remitos, filtroRemito, fechaDesde, fechaHasta],
   );
 
-  // Totales de lo que está a la vista: $ total y cantidad agrupada por unidad.
+  // Total en $ de lo que está a la vista (sin sumar cantidades).
   // El ítem "Precio de la obra" (remito automático 9000+ de precio cerrado) es
   // el precio global de la obra y va aparte: los remitos de obra propia son
   // solo indicativos para la gestión interna y no se suman al global.
@@ -123,23 +123,18 @@ const VerRemitos = () => {
     let importe = 0;
     let importeGlobal = 0;
     let hayGlobal = false;
-    const porUnidad = {};
     remitosFiltrados.forEach((r) => {
       (r.items || []).forEach((i) => {
-        const cant = Number(i.cantidad || 0);
-        const subtotal = cant * Number(i.precioUnitario || 0);
+        const subtotal = Number(i.cantidad || 0) * Number(i.precioUnitario || 0);
         if (i.servicio === "Precio de la obra") {
           hayGlobal = true;
           importeGlobal += subtotal;
           return;
         }
         importe += subtotal;
-        const unidad = i.unidad || "-";
-        porUnidad[unidad] = (porUnidad[unidad] || 0) + cant;
       });
     });
-    const unidades = Object.entries(porUnidad).filter(([, cant]) => cant);
-    return { importe, importeGlobal, hayGlobal, unidades };
+    return { importe, importeGlobal, hayGlobal };
   }, [remitosFiltrados]);
 
   const handleEditarItem = (remito, item) => {
@@ -483,21 +478,8 @@ const VerRemitos = () => {
                     ? "Remitos de obra propia:"
                     : `Total (${remitosFiltrados.length} remito${remitosFiltrados.length === 1 ? "" : "s"}):`}
                 </td>
-                {totalesFiltro.unidades.length > 1 ? (
-                  <td colSpan={2} className="fw-bold">
-                    {totalesFiltro.unidades
-                      .map(([unidad, cant]) => `${formatoMiles(cant)} ${unidad}`)
-                      .join(" / ")}
-                  </td>
-                ) : (
-                  <>
-                    <td className="fw-bold">
-                      {totalesFiltro.unidades.length ? formatoMiles(totalesFiltro.unidades[0][1]) : "-"}
-                    </td>
-                    <td className="fw-bold">{totalesFiltro.unidades[0]?.[0] || "-"}</td>
-                  </>
-                )}
-                <td></td>
+                {/* Sin suma de cantidades (horas/días): no tiene sentido */}
+                <td colSpan={3}></td>
                 <td className="fw-bold">${formatoMiles(totalesFiltro.importe)}</td>
                 <td colSpan={3}></td>
               </tr>
