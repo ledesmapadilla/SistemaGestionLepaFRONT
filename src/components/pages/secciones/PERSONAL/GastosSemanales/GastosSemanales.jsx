@@ -306,7 +306,10 @@ const ExtrasModal = ({ show, onHide, personalNombre, extras: extrasInicial, tari
       <Form.Select size="sm" value={form.descuentaAumenta} onChange={(e) => setForm((f) => ({ ...f, descuentaAumenta: e.target.value }))}>
         <option value="aumenta">Aumenta</option>
         <option value="descuenta">Descuenta</option>
-        <option value={EFECTO_CUENTA}>A cuenta personal</option>
+        {/* "A cuenta personal" ya no se ofrece; solo aparece al editar un extra viejo que lo tenga */}
+        {form.descuentaAumenta === EFECTO_CUENTA && (
+          <option value={EFECTO_CUENTA}>A cuenta personal</option>
+        )}
       </Form.Select>
     </td>,
     <td key="monto">
