@@ -115,20 +115,31 @@ const VerRemitos = () => {
     [remitos, filtroRemito, fechaDesde, fechaHasta],
   );
 
-  // Totales de lo que está a la vista: $ total y cantidad agrupada por unidad
+  // Totales de lo que está a la vista: $ total y cantidad agrupada por unidad.
+  // El ítem "Precio de la obra" (remito automático 9000+ de precio cerrado) es
+  // el precio global de la obra y va aparte: los remitos de obra propia son
+  // solo indicativos para la gestión interna y no se suman al global.
   const totalesFiltro = useMemo(() => {
     let importe = 0;
+    let importeGlobal = 0;
+    let hayGlobal = false;
     const porUnidad = {};
     remitosFiltrados.forEach((r) => {
       (r.items || []).forEach((i) => {
         const cant = Number(i.cantidad || 0);
-        importe += cant * Number(i.precioUnitario || 0);
+        const subtotal = cant * Number(i.precioUnitario || 0);
+        if (i.servicio === "Precio de la obra") {
+          hayGlobal = true;
+          importeGlobal += subtotal;
+          return;
+        }
+        importe += subtotal;
         const unidad = i.unidad || "-";
         porUnidad[unidad] = (porUnidad[unidad] || 0) + cant;
       });
     });
     const unidades = Object.entries(porUnidad).filter(([, cant]) => cant);
-    return { importe, unidades };
+    return { importe, importeGlobal, hayGlobal, unidades };
   }, [remitosFiltrados]);
 
   const handleEditarItem = (remito, item) => {
@@ -468,7 +479,9 @@ const VerRemitos = () => {
             <tfoot className="table-dark">
               <tr>
                 <td colSpan={5} className="text-end fw-bold">
-                  Total ({remitosFiltrados.length} remito{remitosFiltrados.length === 1 ? "" : "s"}):
+                  {totalesFiltro.hayGlobal
+                    ? "Remitos de obra propia:"
+                    : `Total (${remitosFiltrados.length} remito${remitosFiltrados.length === 1 ? "" : "s"}):`}
                 </td>
                 {totalesFiltro.unidades.length > 1 ? (
                   <td colSpan={2} className="fw-bold">
@@ -488,6 +501,17 @@ const VerRemitos = () => {
                 <td className="fw-bold">${formatoMiles(totalesFiltro.importe)}</td>
                 <td colSpan={3}></td>
               </tr>
+              {/* Precio cerrado: el global va en su propia fila, sin sumarse a
+                  los remitos de obra propia (que son indicativos). */}
+              {totalesFiltro.hayGlobal && (
+                <tr>
+                  <td colSpan={8} className="text-end fw-bold">
+                    Precio de la obra (global):
+                  </td>
+                  <td className="fw-bold">${formatoMiles(totalesFiltro.importeGlobal)}</td>
+                  <td colSpan={3}></td>
+                </tr>
+              )}
             </tfoot>
           )}
         </Table>
