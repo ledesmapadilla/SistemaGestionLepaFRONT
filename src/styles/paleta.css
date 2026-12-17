@@ -10,3 +10,12 @@
 
   --lepa-white: #FFFFFF;
 }
+
+/* Placeholders suaves en toda la app: el texto de ayuda no tiene que
+   confundirse con un valor cargado (Bootstrap dark lo deja casi blanco). */
+.form-control::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: #6c757d;
+  opacity: 1; /* Firefox baja la opacidad del placeholder por defecto */
+}
