@@ -148,16 +148,38 @@ const CostosObra = () => {
 
       const preciosArray = obra.precios || obra.precio || [];
 
+      // Detalle línea por línea de cada número del análisis (lo muestra el modal
+      // al tocar el número). Cada línea: { fecha, origen, descripcion, calculo, monto }.
+      const fmt = (n) => new Intl.NumberFormat("es-AR").format(Math.round(Number(n || 0) * 100) / 100);
+      const detalle = { gasoil: [], manoObra: [], otros: [], facturacion: [] };
+
       let totalFacturacion = 0;
       if (obra.modalidad === "Precio cerrado") {
         const precioCerradoObj = preciosArray.find(
           (p) => p.clasificacion === "Precio cerrado"
         );
         totalFacturacion = precioCerradoObj ? Number(precioCerradoObj.precio || 0) : 0;
+        detalle.facturacion.push({
+          fecha: precioCerradoObj?.fecha || "",
+          origen: "Precio cerrado",
+          descripcion: precioCerradoObj ? "Precio cerrado de la obra" : "Sin precio cerrado definido",
+          calculo: "",
+          monto: totalFacturacion,
+        });
       } else {
         totalFacturacion = remitos.reduce((acc, remito) => {
           const subtotal = (remito.items || []).reduce((sum, item) => {
-            return sum + (Number(item.cantidad) * Number(item.precioUnitario));
+            const monto = Number(item.cantidad) * Number(item.precioUnitario);
+            if (monto) {
+              detalle.facturacion.push({
+                fecha: item.fecha || remito.fecha,
+                origen: `Remito N° ${remito.remito}`,
+                descripcion: [item.maquina || item.servicio, item.personal].filter(Boolean).join(" — ") || "-",
+                calculo: `${fmt(item.cantidad)} ${item.unidad || ""} × ${fmt(item.precioUnitario)}`,
+                monto,
+              });
+            }
+            return sum + monto;
           }, 0);
           return acc + subtotal;
         }, 0);
@@ -171,6 +193,13 @@ const CostosObra = () => {
           if (litros <= 0) return acc;
           // Precio de la página Gasoil vigente a la fecha del ítem (no el de la obra).
           const precioGasoil = precioGasoilVigente(historialGasoil, item.fecha || remito.fecha);
+          detalle.gasoil.push({
+            fecha: item.fecha || remito.fecha,
+            origen: `Remito N° ${remito.remito}`,
+            descripcion: item.maquina || "-",
+            calculo: `${fmt(litros)} L × ${fmt(precioGasoil)}`,
+            monto: litros * precioGasoil,
+          });
           return acc + litros * precioGasoil;
         }, 0);
       }, 0);
@@ -178,12 +207,22 @@ const CostosObra = () => {
       let gasoilCargas = 0;
       if (cargasGasoilRes?.ok) {
         const cargasObra = await cargasGasoilRes.json();
-        gasoilCargas = cargasDeObraValorizadas(
+        const cargasVal = cargasDeObraValorizadas(
           cargasObra,
           historialGasoil,
           obra.nombreobra,
           obra.razonsocial
-        ).reduce((acc, c) => acc + c.total, 0);
+        );
+        cargasVal.forEach((c) =>
+          detalle.gasoil.push({
+            fecha: c.fecha,
+            origen: "Carga de gasoil",
+            descripcion: c.maquina,
+            calculo: `${fmt(c.litros)} L × ${fmt(c.precio)}`,
+            monto: c.total,
+          })
+        );
+        gasoilCargas = cargasVal.reduce((acc, c) => acc + c.total, 0);
       }
 
       const totalGasoil = gasoilRemitos + gasoilCargas;
@@ -200,6 +239,13 @@ const CostosObra = () => {
             const esServicio = item.servicio && item.servicio !== "";
             const cantidad = esServicio ? 8 : Number(item.cantidad || 0);
             totalPersonalCalculado += cantidad * costoHora;
+            detalle.manoObra.push({
+              fecha: item.fecha || remito.fecha,
+              origen: `Remito N° ${remito.remito}`,
+              descripcion: `${item.personal} — ${item.maquina || item.servicio || "-"}`,
+              calculo: `${fmt(cantidad)} hs × ${fmt(costoHora)}`,
+              monto: cantidad * costoHora,
+            });
           } else {
             const empleadoEncontrado = personalDB.find(
               (p) => p.nombre.trim().toLowerCase() === item.personal.trim().toLowerCase()
@@ -213,26 +259,45 @@ const CostosObra = () => {
               : valorHoraVigente(empleadoEncontrado.semanal, fechaRef);
             const cantidad = esServicio ? 1 : Number(item.cantidad || 0);
             totalPersonalCalculado += cantidad * valorUnitario;
+            detalle.manoObra.push({
+              fecha: fechaRef,
+              origen: `Remito N° ${remito.remito}`,
+              descripcion: `${item.personal} — ${item.maquina || item.servicio || "-"}`,
+              calculo: esServicio
+                ? `1 jornal × ${fmt(valorUnitario)}`
+                : `${fmt(cantidad)} hs × ${fmt(valorUnitario)}`,
+              monto: cantidad * valorUnitario,
+            });
           }
         });
       });
 
-      const totalManoObraManual = gastosArray
-        .filter(g => {
+      const lineaGasto = (g) => ({
+        fecha: g.fecha || (g.createdAt || "").substring(0, 10),
+        origen: g.remito && g.remito !== "-" ? `Gasto (remito ${g.remito})` : "Gasto",
+        descripcion: [g.item, g.observaciones].filter(Boolean).join(" — ") || "-",
+        calculo: `${fmt(g.cantidad)} ${g.unidad || ""} × ${fmt(g.costoUnitario)}`,
+        monto: Number((g.costoUnitario || 0) * (g.cantidad || 0)),
+      });
+
+      const gastosManoObra = gastosArray.filter(g => {
             const cat = (g.categoria || "").toLowerCase();
             return cat === "mano de obra" || cat === "sueldos" || cat === "personal";
-        })
+        });
+      gastosManoObra.forEach((g) => detalle.manoObra.push(lineaGasto(g)));
+      const totalManoObraManual = gastosManoObra
         .reduce((acc, item) => acc + Number((item.costoUnitario || 0) * (item.cantidad || 0)), 0); 
 
       const totalManoObraFinal = totalPersonalCalculado + totalManoObraManual;
 
-      const totalOtros = gastosArray
-        .filter(g => {
+      const gastosOtros = gastosArray.filter(g => {
             const cat = (g.categoria || "").toLowerCase().trim();
             if (cat === "gasoil" || cat === "combustible") return false;
             if (cat === "mano de obra" || cat === "sueldos" || cat === "personal") return false;
             return true;
-        })
+        });
+      gastosOtros.forEach((g) => detalle.otros.push(lineaGasto(g)));
+      const totalOtros = gastosOtros
         .reduce((acc, item) => acc + Number((item.costoUnitario || 0) * (item.cantidad || 0)), 0);
 
       // Sumar los pagos a proveedores que pertenecen a esta obra
@@ -240,8 +305,24 @@ const CostosObra = () => {
         const itemsObra = (pago.pagos || []).filter((item) => mismoTexto(item.factura?.obra, obra.nombreobra));
         return itemsObra.map((item) => ({
           montoPagado: item.montoPagado || 0,
+          fecha: pago.fecha,
+          proveedor: pago.proveedor,
+          factura: item.factura,
         }));
       });
+      pagosObra.forEach((p) =>
+        detalle.otros.push({
+          fecha: p.fecha,
+          origen: "Pago a proveedor",
+          descripcion: [
+            p.proveedor,
+            p.factura?.numeroFactura ? `${p.factura.tipoFactura || "Factura"} N° ${p.factura.numeroFactura}` : "",
+            p.factura?.concepto,
+          ].filter(Boolean).join(" — "),
+          calculo: "",
+          monto: p.montoPagado,
+        })
+      );
       const totalPagosProveedores = pagosObra.reduce((sum, p) => sum + p.montoPagado, 0);
       const totalOtrosConPagos = totalOtros + totalPagosProveedores;
 
@@ -273,7 +354,8 @@ const CostosObra = () => {
         manoObra: totalManoObraFinal,
         otros: totalOtrosConPagos,
         aceites: totalAceites,
-        facturacion: totalFacturacion
+        facturacion: totalFacturacion,
+        detalle,
       });
 
     } catch (error) {
