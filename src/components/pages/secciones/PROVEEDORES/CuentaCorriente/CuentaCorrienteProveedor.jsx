@@ -33,6 +33,7 @@ const CuentaCorrienteProveedor = () => {
   const [busqueda, setBusqueda] = useState("");
   const [soloConDeuda, setSoloConDeuda] = useState(true);
   const [chequeSel, setChequeSel] = useState(null); // cheque/e-cheq cuyo detalle se muestra
+  const [pagoSel, setPagoSel] = useState(null); // pago cuyo detalle (origen, facturas, medios) se muestra
 
   useEffect(() => {
     const cargar = async () => {
@@ -317,7 +318,7 @@ const CuentaCorrienteProveedor = () => {
               {movConSaldo.map((m) => (
                 <tr key={`${m._id}-${m.tipo}`}>
                   <td>{formatearFecha(m.fecha)}</td>
-                  <td>{m.tipo === "Pago" ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{m.numeroFactura}</span> : m.numeroFactura}</td>
+                  <td>{m.tipo === "Pago" ? <LinkPago onClick={() => setPagoSel(m)}>{m.numeroFactura}</LinkPago> : m.numeroFactura}</td>
                   <td>
                     {m.mediosDetalle?.some((d) => d.esCheque)
                       ? m.mediosDetalle.map((d, i) => (
@@ -343,7 +344,7 @@ const CuentaCorrienteProveedor = () => {
                   </td>
                   <td className="text-muted">{m.obra || "-"}</td>
                   <td>{m.debito ? formatoMoneda(m.debito) : "-"}</td>
-                  <td>{m.credito ? <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{formatoMoneda(m.credito)}</span> : "-"}</td>
+                  <td>{m.credito ? (m.tipo === "Pago" ? <LinkPago onClick={() => setPagoSel(m)}>{formatoMoneda(m.credito)}</LinkPago> : <span style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" }}>{formatoMoneda(m.credito)}</span>) : "-"}</td>
                   <td className={m.saldo < 0 ? "text-success fw-semibold" : m.saldo > 0 ? "text-primary fw-semibold" : ""}>
                     {formatoMoneda(m.saldo)}
                   </td>
@@ -354,6 +355,87 @@ const CuentaCorrienteProveedor = () => {
           </div>
         )
       )}
+
+      <Modal show={!!pagoSel} onHide={() => setPagoSel(null)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Pago del {formatearFecha(pagoSel?.fecha)}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {pagoSel && (
+            <>
+              <Table bordered size="sm" className="mb-3 align-middle">
+                <tbody>
+                  <FilaDetalle label="Origen" valor={pagoSel.origen || "-"} />
+                  <FilaDetalle label="Proveedor" valor={pagoSel.proveedor} />
+                  <FilaDetalle label="Total pagado" valor={formatoMoneda(pagoSel.credito)} />
+                  {pagoSel.observaciones && <FilaDetalle label="Observaciones" valor={pagoSel.observaciones} />}
+                </tbody>
+              </Table>
+
+              <div className="text-muted mb-1" style={{ fontSize: "0.85rem" }}>Facturas que cancela</div>
+              {pagoSel.imputaciones?.length ? (
+                <Table striped bordered hover size="sm" className="text-center align-middle mb-3">
+                  <thead className="table-dark">
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Factura</th>
+                      <th>Concepto</th>
+                      <th>Obra</th>
+                      <th>Monto imputado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagoSel.imputaciones.map((i, idx) => (
+                      <tr key={idx}>
+                        <td>{formatearFecha(i.fecha)}</td>
+                        <td>{i.numeroFactura ? `${i.tipoFactura} - N° ${i.numeroFactura}` : "(factura borrada)"}</td>
+                        <td>{i.concepto || "-"}</td>
+                        <td className="text-muted">{i.obra || "-"}</td>
+                        <td>{formatoMoneda(i.montoPagado)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              ) : (
+                <p className="text-muted mb-3">Pago a cuenta, sin facturas imputadas.</p>
+              )}
+
+              <div className="text-muted mb-1" style={{ fontSize: "0.85rem" }}>Medios de pago</div>
+              <Table striped bordered hover size="sm" className="text-center align-middle mb-0">
+                <thead className="table-dark">
+                  <tr>
+                    <th>Medio</th>
+                    <th>N° cheque</th>
+                    <th>Fecha de cobro</th>
+                    <th>Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(pagoSel.mediosDetalle || []).map((d, idx) => (
+                    <tr key={idx}>
+                      <td>
+                        {d.esCheque ? (
+                          <LinkPago onClick={() => setChequeSel(d)}>{d.medioPago}</LinkPago>
+                        ) : (
+                          d.medioPago
+                        )}
+                      </td>
+                      <td>{d.numeroCheque || "-"}</td>
+                      <td>{d.fechaCobro ? formatearFecha(d.fechaCobro) : "-"}</td>
+                      <td>{formatoMoneda(d.monto)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="outline-secondary" onClick={() => setPagoSel(null)}>
+            Cerrar
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal show={!!chequeSel} onHide={() => setChequeSel(null)} centered>
         <Modal.Header closeButton>
@@ -390,6 +472,19 @@ const CuentaCorrienteProveedor = () => {
     </div>
   );
 };
+
+const LinkPago = ({ onClick, children }) => (
+  <span
+    role="button"
+    tabIndex={0}
+    title="Ver detalle"
+    style={{ textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px", cursor: "pointer" }}
+    onClick={onClick}
+    onKeyDown={(e) => { if (e.key === "Enter") onClick(); }}
+  >
+    {children}
+  </span>
+);
 
 const FilaDetalle = ({ label, valor }) => (
   <tr>
