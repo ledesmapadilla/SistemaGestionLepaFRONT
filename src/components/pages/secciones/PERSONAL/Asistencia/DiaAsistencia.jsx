@@ -280,17 +280,22 @@ const DiaAsistencia = () => {
       <div className="d-flex align-items-center justify-content-between mb-4">
         <h2 className="mb-0">{dia} de {MESES[mes]} {anio}</h2>
         <div className="d-flex align-items-center gap-2">
+          <div style={{ position: "relative", width: 220 }}>
           <Form.Select
             size="sm"
             value={busquedaPersona}
             onChange={(e) => setBusquedaPersona(e.target.value)}
-            style={{ maxWidth: 220 }}
+            style={busquedaPersona ? { backgroundImage: "none" } : {}}
           >
             <option value="">Todos</option>
             {personalDelDia.map((p) => (
               <option key={p._id} value={p.nombre}>{p.nombre}</option>
             ))}
           </Form.Select>
+          {busquedaPersona && (
+            <span onClick={() => setBusquedaPersona("")} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", cursor: "pointer", color: "#fff", fontSize: "14px", fontWeight: "900", zIndex: 5, userSelect: "none" }}>✕</span>
+          )}
+          </div>
           <AsyncButton variant="outline-success" onClick={guardar}>Guardar</AsyncButton>
           <Button variant="outline-light" onClick={exportarExcel}>Excel</Button>
           <Button variant="outline-success" onClick={volver}>Volver</Button>

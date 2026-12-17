@@ -111,16 +111,21 @@ const PendientesReunion = () => {
     <div className="w-75 mx-auto my-2">
       <h6 className="text-center mb-3">Pendientes para la reunión</h6>
       <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
+        <div style={{ position: "relative", width: 180 }}>
         <Form.Select
           size="sm"
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
-          style={{ maxWidth: 180 }}
+          style={filtro ? { backgroundImage: "none" } : {}}
         >
           <option value="Pendiente">Pendientes</option>
           <option value="Terminado">Terminados</option>
           <option value="">Todos</option>
         </Form.Select>
+        {filtro && (
+            <span onClick={() => setFiltro("")} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", cursor: "pointer", color: "#fff", fontSize: "14px", fontWeight: "900", zIndex: 5, userSelect: "none" }}>✕</span>
+          )}
+        </div>
         <div className="d-flex gap-2">
           <Button size="sm" variant="outline-primary" onClick={abrirNuevo}>Agregar pendiente</Button>
           <Button size="sm" variant="outline-success" onClick={() => navigate(-1)}>Volver</Button>

@@ -94,11 +94,12 @@ const CrudObras = ({
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
+            <div style={{ position: "relative", width: "200px", flexShrink: 0 }}>
             <Form.Select
               size="sm"
               value={filtroEstado}
               onChange={(e) => setFiltroEstado(e.target.value)}
-              style={{ maxWidth: "200px" }}
+              style={filtroEstado ? { backgroundImage: "none" } : {}}
             >
               <option value="">Todos los estados</option>
               <option value="En curso">En curso</option>
@@ -107,6 +108,10 @@ const CrudObras = ({
               <option value="Terminada -">Terminada -</option>
               <option value="Terminada, sin análisis">Terminada, sin análisis</option>
             </Form.Select>
+            {filtroEstado && (
+            <span onClick={() => setFiltroEstado("")} style={{ position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", cursor: "pointer", color: "#fff", fontSize: "14px", fontWeight: "900", zIndex: 5, userSelect: "none" }}>✕</span>
+          )}
+            </div>
           </div>
           <div className="d-flex gap-2 ms-2">
             <Button size="sm" variant="outline-success" onClick={() => navigate(-1)}>Volver</Button>

@@ -622,7 +622,7 @@ const ProveedoresModal = ({ show, onHide, proveedoresGuardados, onGuardar }) => 
           <div className="flex-grow-1 d-flex justify-content-center">
             <Form.Control
               size="sm"
-              type="text"
+              type="search"
               placeholder="Buscar proveedor..."
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
