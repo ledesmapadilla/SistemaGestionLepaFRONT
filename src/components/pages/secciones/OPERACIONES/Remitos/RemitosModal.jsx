@@ -142,6 +142,11 @@ const buscarCostoHoraVigente = (personalDisponible, nombrePersonal, fechaRef) =>
   return valorHoraVigente(persona.semanal, fechaRef);
 };
 
+// Ítem del remito automático de precio cerrado (n° 9000+), lo crea el sistema
+// con el precio global de la obra: no lleva máquina ni personal, y su precio se
+// maneja desde la obra. En el modal solo se le puede cambiar la observación.
+const esItemAutomatico = (f) => f?.servicio === "Precio de la obra";
+
 const RemitosModal = ({
   show,
   onCancel,
@@ -347,6 +352,7 @@ const RemitosModal = ({
 
       // VALIDACIONES FILAS
       const nuevosErrores = filas.map((f) => {
+        if (esItemAutomatico(f)) return { cantidad: "", precio: "", fecha: "", personal: "" };
         const tieneDatos =
           f.maquina || f.servicio || f.cantidad || f.precioUnitario || f.personal;
 
@@ -374,6 +380,7 @@ const RemitosModal = ({
       // FILTRAR ÍTEMS VÁLIDOS
       const itemsValidos = filas.filter(
         (f) =>
+          esItemAutomatico(f) ||
           Number(f.cantidad) > 0 && f.precioUnitario !== "" && f.precioUnitario !== null && f.precioUnitario !== undefined && f.fecha
       );
 
@@ -560,7 +567,28 @@ const RemitosModal = ({
           </thead>
 
           <tbody>
-            {filas.map((fila, index) => (
+            {filas.map((fila, index) => esItemAutomatico(fila) ? (
+              <tr key={index}>
+                <td>{fila.fecha ? fila.fecha.split("-").reverse().join("-") : "-"}</td>
+                <td>—</td>
+                <td>{fila.servicio}</td>
+                <td>No aplica</td>
+                <td>{fila.cantidad}</td>
+                <td>{fila.unidad || "Global"}</td>
+                <td>
+                  <Form.Control
+                    type="text"
+                    value={fila.observaciones || ""}
+                    onChange={(e) =>
+                      actualizarFila(index, "observaciones", e.target.value)
+                    }
+                  />
+                </td>
+                <td className="text-center text-muted" style={{ fontSize: "0.75rem" }} title="Lo crea el sistema con el precio de la obra">
+                  Automático
+                </td>
+              </tr>
+            ) : (
               <tr key={index}>
                 <td>
                   <Form.Control
