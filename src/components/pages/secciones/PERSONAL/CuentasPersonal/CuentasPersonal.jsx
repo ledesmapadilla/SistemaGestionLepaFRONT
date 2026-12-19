@@ -111,6 +111,13 @@ const BORDE_SALDO = { borderLeft: "1px solid #ffffff", borderRight: "1px solid #
 // En tablas con bordes colapsados, la línea entre dos celdas la pone la de la
 // izquierda: por eso la línea izquierda de Saldo se pinta en la celda anterior.
 const BORDE_ANTES_SALDO = { borderRight: "1px solid #ffffff" };
+// Letras grises en el cuerpo de la tabla (también en filas rayadas y al pasar
+// el mouse); la celda Saldo va en blanco para diferenciarse.
+const LETRA_GRIS = {
+  "--bs-table-color": "#adb5bd",
+  "--bs-table-striped-color": "#adb5bd",
+  "--bs-table-hover-color": "#adb5bd",
+};
 
 const fmtFecha = (f) => (f ? f.split("-").reverse().join("/") : "-");
 
@@ -640,7 +647,7 @@ const CuentasPersonal = () => {
         <Spinner animation="border" className="d-block mx-auto my-5" />
       ) : (
         <div style={{ maxHeight: "65vh", overflowY: "auto" }}>
-          <Table striped bordered hover className="text-center align-middle mb-0" size="sm" style={{ fontSize: "0.78rem" }}>
+          <Table striped bordered hover className="text-center align-middle mb-0" size="sm" style={{ fontSize: "0.78rem", ...LETRA_GRIS }}>
             <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
               <tr>
                 <th rowSpan={2} style={{ width: 28 }}></th>
@@ -705,7 +712,7 @@ const CuentasPersonal = () => {
                       </span>
                     </td>
                   ))}
-                  <td style={BORDE_SALDO}><Monto n={f.saldo} /></td>
+                  <td style={{ ...BORDE_SALDO, color: "#ffffff" }}><Monto n={f.saldo} /></td>
                   <td className="text-start" style={{ minWidth: 180, maxWidth: 260 }}>
                     <CeldaEditable
                       editando={editandoId === f._id}
