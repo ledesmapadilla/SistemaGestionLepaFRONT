@@ -24,6 +24,7 @@ export const PARTES = [
   "Chapa",
   "Pernos y bujes",
   "Aire acondicionado",
+  "Varios",
   "Otra",
 ];
 
