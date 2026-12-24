@@ -31,6 +31,7 @@ const CuentaCorrienteProveedor = () => {
   const [loadingProveedor, setLoadingProveedor] = useState(false);
   const [filtroProveedor, setFiltroProveedor] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const [filtroFactura, setFiltroFactura] = useState("");
   const [soloConDeuda, setSoloConDeuda] = useState(true);
   const [chequeSel, setChequeSel] = useState(null); // cheque/e-cheq cuyo detalle se muestra
   const [pagoSel, setPagoSel] = useState(null); // pago cuyo detalle (origen, facturas, medios) se muestra
@@ -84,6 +85,7 @@ const CuentaCorrienteProveedor = () => {
 
   const cambiarBusqueda = (valor) => {
     setBusqueda(valor);
+    setFiltroFactura("");
     const exacto = proveedores.find((p) => p.toLowerCase() === valor.trim().toLowerCase());
     setFiltroProveedor(exacto || "");
   };
@@ -108,6 +110,16 @@ const CuentaCorrienteProveedor = () => {
     });
     return [...cronologico].reverse();
   }, [movFiltrados]);
+
+  // Se filtra después de calcular el saldo, así cada fila conserva su saldo real.
+  // Los pagos traen los números de las facturas que cancelan, por eso también aparecen.
+  const movVisibles = useMemo(() => {
+    const texto = filtroFactura.trim().toLowerCase();
+    if (!texto) return movConSaldo;
+    return movConSaldo.filter((m) =>
+      String(m.numeroFactura || "").split("N° ").pop().toLowerCase().includes(texto)
+    );
+  }, [movConSaldo, filtroFactura]);
 
   const totalDebitos = movFiltrados.reduce((s, m) => s + (m.debito || 0), 0);
   const totalCreditos = movFiltrados.reduce((s, m) => s + (m.credito || 0), 0);
@@ -153,7 +165,7 @@ const CuentaCorrienteProveedor = () => {
     [...cols, "G"].forEach((col, i) => {
       ws[`${col}3`] = { v: headers[i], t: "s", s: { font: { bold: true }, alignment: centerAlign } };
     });
-    movConSaldo.forEach((m, ri) => {
+    movVisibles.forEach((m, ri) => {
       const fila = [
         formatearFecha(m.fecha), m.numeroFactura, m.descripcion,
         m.obra || "-",
@@ -168,7 +180,7 @@ const CuentaCorrienteProveedor = () => {
         };
       });
     });
-    ws["!ref"] = `A1:G${movConSaldo.length + 3}`;
+    ws["!ref"] = `A1:G${movVisibles.length + 3}`;
     ws["!cols"] = [{ wch: 12 }, { wch: 10 }, { wch: 32 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
     XLSXStyle.utils.book_append_sheet(libro, ws, "Cuenta Corriente");
     XLSXStyle.writeFile(libro, `CuentaCorriente_${filtroProveedor}.xlsx`);
@@ -179,7 +191,7 @@ const CuentaCorrienteProveedor = () => {
       <h6 className="text-center mb-1">Cuenta Corriente Proveedores <small className="text-muted">(iva incluido)</small></h6>
       <div className="d-flex justify-content-end align-items-center mb-1">
         <div className="d-flex gap-2">
-          {(filtroProveedor ? movConSaldo.length : resumenFiltrado.length) > 0 && (
+          {(filtroProveedor ? movVisibles.length : resumenFiltrado.length) > 0 && (
             <Button size="sm" variant="outline-light" onClick={exportarExcel}>Excel</Button>
           )}
           <Button size="sm" variant="outline-success" onClick={() => navigate(-1)}>Volver</Button>
@@ -252,7 +264,19 @@ const CuentaCorrienteProveedor = () => {
           );
         })() : <div />}
 
-        <div />
+        {/* Filtro por factura — derecha */}
+        <div className="d-flex justify-content-end">
+          {filtroProveedor && (
+            <Form.Control
+              type="search"
+              placeholder="N° de factura..."
+              aria-label="Filtrar por número de factura"
+              value={filtroFactura}
+              onChange={(e) => setFiltroFactura(e.target.value)}
+              style={{ height: "34px", maxWidth: "200px" }}
+            />
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -299,6 +323,8 @@ const CuentaCorrienteProveedor = () => {
       ) : (
         movConSaldo.length === 0 ? (
           <p className="text-muted">Sin movimientos para este proveedor.</p>
+        ) : movVisibles.length === 0 ? (
+          <p className="text-muted">Sin movimientos con ese número de factura.</p>
         ) : (
           <div style={{ maxHeight: "calc(100vh - 260px)", overflowY: "auto" }}>
           <Table striped bordered hover className="text-center align-middle">
@@ -314,7 +340,7 @@ const CuentaCorrienteProveedor = () => {
               </tr>
             </thead>
             <tbody>
-              {movConSaldo.map((m) => (
+              {movVisibles.map((m) => (
                 <tr key={`${m._id}-${m.tipo}`}>
                   <td>{formatearFecha(m.fecha)}</td>
                   <td>{m.tipo === "Pago" ? <LinkPago onClick={() => setPagoSel(m)}>{m.numeroFactura}</LinkPago> : m.numeroFactura}</td>
