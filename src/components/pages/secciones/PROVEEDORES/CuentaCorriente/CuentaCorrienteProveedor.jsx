@@ -132,6 +132,10 @@ const CuentaCorrienteProveedor = () => {
       : m.credito || 0;
   const totalDebitos = movVisibles.reduce((s, m) => s + (m.debito || 0), 0);
   const totalCreditos = movVisibles.reduce((s, m) => s + creditoDe(m), 0);
+  // Pagos de más anotados contra las facturas buscadas. Informativo: no entra en el saldo.
+  const pagadoDeMas = textoFactura
+    ? movVisibles.flatMap((m) => m.asignaciones || []).reduce((s, a) => s + (a.monto || 0), 0)
+    : 0;
 
   const exportarExcel = () => {
     const centerAlign = { horizontal: "center", vertical: "center" };
@@ -254,6 +258,7 @@ const CuentaCorrienteProveedor = () => {
             : resumenFiltrado.reduce((s, r) => s + r.credito, 0);
           const totSaldo = totPagar - totPagado;
           return (
+            <div>
             <div className="d-flex gap-3">
               <div className="border rounded px-3 py-1 text-center" style={{ minWidth: "150px" }}>
                 <div className="text-muted" style={{ fontSize: "0.75rem" }}>A pagar</div>
@@ -269,6 +274,13 @@ const CuentaCorrienteProveedor = () => {
                   {formatoMoneda(totSaldo)}
                 </div>
               </div>
+            </div>
+            {filtroProveedor && pagadoDeMas > 0 && (
+              <div className="border border-success rounded px-3 py-1 mt-2 text-center">
+                <span className="text-muted me-2" style={{ fontSize: "0.75rem" }}>Pagado de más</span>
+                <span className="text-success" style={{ fontSize: "0.95rem" }}>{formatoMoneda(pagadoDeMas)}</span>
+              </div>
+            )}
             </div>
           );
         })() : <div />}
