@@ -4,7 +4,7 @@ import { Button, Form, Table } from "react-bootstrap";
 import Swal from "sweetalert2";
 import XLSXStyle from "xlsx-js-style";
 import { guardarAsistencia as guardarAsistenciaAPI } from "../../../../../helpers/queriesAsistencia.js";
-import { difMinDia, minsAHHMM, colorDif, trabajaCincoDias, DIA_LIBRE_PAGO_DESDE } from "../../../../../helpers/jornadaUtils.js";
+import { difMinDia, minAusenteCompensado, minsAHHMM, colorDif, trabajaCincoDias, DIA_LIBRE_PAGO_DESDE } from "../../../../../helpers/jornadaUtils.js";
 import { semanalVigente } from "../../../../../helpers/semanalUtils.js";
 import { confirmarSaltoHorometro, saltoDe } from "../../../../../helpers/horometroAvisos.js";
 import { ordenarPersonal } from "../../../../../helpers/ordenPersonal.js";
@@ -438,7 +438,14 @@ const DiaAsistencia = () => {
                 </td>
                 <td>
                   {(() => {
-                    const dif = difMinDia(fila.entra, fila.sale, esSabado, fila.personal, libre);
+                    // Ausente que compensa: va al banco la jornada completa.
+                    const dif = fila.ausente && fila.compensar
+                      ? minAusenteCompensado(
+                          fila.personal,
+                          new Date(anio, mes, dia),
+                          cantJornalesPorNombre[(fila.personal || "").trim().toLowerCase()]
+                        )
+                      : difMinDia(fila.entra, fila.sale, esSabado, fila.personal, libre);
                     if (dif == null) return "-";
                     return (
                       <span style={{ fontWeight: 600, color: colorDif(dif) }}>

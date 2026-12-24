@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button, Modal, Form, Table, Spinner, Tabs, Tab, Badge } from "react-bootstrap";
 import { listarAsistencia, listarDatosAsistencia, listarCompensadasAsistencia } from "../../../../../helpers/queriesAsistencia.js";
-import { difMinDia, minsAHHMM, colorDif, esDiaLibre, pagaDiaLibre } from "../../../../../helpers/jornadaUtils.js";
+import { difMinDia, minAusenteCompensado, minsAHHMM, colorDif, esDiaLibre, pagaDiaLibre } from "../../../../../helpers/jornadaUtils.js";
 import { ordenarPersonal } from "../../../../../helpers/ordenPersonal.js";
 import { semanalVigente } from "../../../../../helpers/semanalUtils.js";
 
@@ -321,7 +321,10 @@ const Asistencia = () => {
         // En su día libre (trabaja 5 días) todo lo trabajado queda a favor.
         const cant = Number(semanalVigente(semanalPorKey[k], doc.fecha)?.cantJornales || 0);
         const libre = esDiaLibre(cant, fecha) && pagaDiaLibre(fecha);
-        const dif = difMinDia(r.entra, r.sale, esSabado, r.personal, libre);
+        // Ausente: queda en contra la jornada completa (no se descuenta del sueldo).
+        const dif = r.ausente
+          ? minAusenteCompensado(r.personal, fecha, cant)
+          : difMinDia(r.entra, r.sale, esSabado, r.personal, libre);
         if (dif == null) return;
         const fila = mapa[k];
         if (dif < 0) fila.aFavor += -dif;
@@ -331,6 +334,7 @@ const Asistencia = () => {
           fecha: doc.fecha,
           entra: r.entra,
           sale: r.sale,
+          ausente: !!r.ausente,
           aFavor: dif < 0 ? -dif : 0,
           enContra: dif > 0 ? dif : 0,
           saldo: fila.aFavor - fila.enContra,
@@ -583,8 +587,14 @@ const Asistencia = () => {
                         {[...filaHistorial.historial].reverse().map((h, i) => (
                           <tr key={i}>
                             <td>{fmtFecha(h.fecha)}</td>
-                            <td>{h.entra}</td>
-                            <td>{h.sale}</td>
+                            {h.ausente ? (
+                              <td colSpan={2}>Ausente</td>
+                            ) : (
+                              <>
+                                <td>{h.entra}</td>
+                                <td>{h.sale}</td>
+                              </>
+                            )}
                             <td style={{ color: "#198754" }}>{h.aFavor ? minsAHHMM(h.aFavor) : "-"}</td>
                             <td style={{ color: "#dc3545" }}>{h.enContra ? minsAHHMM(h.enContra) : "-"}</td>
                             <td><SaldoBadge mins={h.saldo} /></td>

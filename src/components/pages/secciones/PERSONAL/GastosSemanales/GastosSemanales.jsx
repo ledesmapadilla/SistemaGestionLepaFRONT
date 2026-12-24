@@ -6,7 +6,7 @@ import { listarAsistenciaRango } from "../../../../../helpers/queriesAsistencia.
 import { obtenerGastoSemanalPorSemana, guardarGastoSemanal } from "../../../../../helpers/queriesGastoSemanal.js";
 import { obtenerCuentaCorrienteProveedor } from "../../../../../helpers/queriesCuentaCorrienteProveedor.js";
 import { crearPagoEfectivoProveedor, borrarPagoProveedor } from "../../../../../helpers/queriesPagosProveedores.js";
-import { difMinDia, minsAHHMM, colorDif, esDiaLibre, trabajaCincoDias, pagaDiaLibre } from "../../../../../helpers/jornadaUtils.js";
+import { difMinDia, minAusenteCompensado, minsAHHMM, colorDif, esDiaLibre, trabajaCincoDias, pagaDiaLibre } from "../../../../../helpers/jornadaUtils.js";
 import { semanalVigente, valorHoraDe } from "../../../../../helpers/semanalUtils.js";
 import { ordenarPersonal } from "../../../../../helpers/ordenPersonal.js";
 import AsyncButton from "../../../../shared/AsyncButton.jsx";
@@ -898,7 +898,8 @@ const GastosSemanales = () => {
         tieneRegistro.add(`${k}|${dKey}`);
         if (fueraDeJornada(r.personal, d)) return; // día libre: no hay ausentismo
         if (!ausenciasMap[k]) ausenciasMap[k] = 0;
-        if (r.ausente) sumarAusencia(k, dKey, esSabado ? 0.5 : 1);
+        // Ausente con "Compensar": va al banco de horas, no se descuenta.
+        if (r.ausente && !r.compensar) sumarAusencia(k, dKey, esSabado ? 0.5 : 1);
         if (r.mediaFalta) sumarAusencia(k, dKey, 0.5);
       });
     });
@@ -1554,7 +1555,9 @@ const GastosSemanales = () => {
                     );
                     const estado = libre ? (reg.entra && reg.sale && !reg.ausente ? "Día libre trabajado" : "Día libre") : reg.ausente ? "Ausente" : reg.mediaFalta ? "Media falta" : "Presente";
                     const colorEstado = libre ? "#0dcaf0" : reg.ausente ? "#dc3545" : reg.mediaFalta ? "#ffc107" : "#198754";
-                    const difDia = reg.ausente || reg.mediaFalta ? null : difMinDia(reg.entra, reg.sale, d.getDay() === 6, reg.personal, libre);
+                    const difDia = reg.ausente && reg.compensar
+                      ? minAusenteCompensado(reg.personal, d, cantJornalesVer)
+                      : reg.ausente || reg.mediaFalta ? null : difMinDia(reg.entra, reg.sale, d.getDay() === 6, reg.personal, libre);
                     return (
                       <tr key={idx} style={estiloFila} title={tituloGris}>
                         <td>{label}</td>

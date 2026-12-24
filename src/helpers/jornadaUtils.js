@@ -72,6 +72,14 @@ export const difMinDia = (entra, sale, esSabado = false, nombre = "", libre = fa
   return esperada - (s - e - almuerzoMin(e, s, esSabado || libre));
 };
 
+// Minutos que un día ausente con "Compensar" manda en contra al banco de horas:
+// la jornada completa (8 hs, 4 el sábado; Zamorano la suya). null si ese día no
+// le tocaba trabajar (domingo o su día libre). `fecha` es un Date.
+export const minAusenteCompensado = (nombre, fecha, cantJornales) => {
+  if (fecha.getDay() === 0 || esDiaLibre(cantJornales, fecha)) return null;
+  return jornadaEsperadaMin(nombre, fecha.getDay() === 6);
+};
+
 // minutos -> "hh:mm" (con signo)
 export const minsAHHMM = (mins) => {
   const neg = mins < 0;
