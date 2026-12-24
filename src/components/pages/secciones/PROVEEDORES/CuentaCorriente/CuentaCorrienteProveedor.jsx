@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { obtenerCuentaCorrienteProveedor } from "../../../../../helpers/queriesCuentaCorrienteProveedor";
 import { mismoTexto, unicosTexto } from "../../../../../helpers/normTexto.js";
 import AsignarSaldoModal from "./AsignarSaldoModal.jsx";
+import ImputarPagoModal from "../Pagos/ImputarPagoModal.jsx";
 
 const formatoMoneda = (valor) => {
   if (valor === undefined || valor === null) return "-";
@@ -34,6 +35,7 @@ const CuentaCorrienteProveedor = () => {
   const [busqueda, setBusqueda] = useState("");
   const [soloConDeuda, setSoloConDeuda] = useState(true);
   const [chequeSel, setChequeSel] = useState(null); // cheque/e-cheq cuyo detalle se muestra
+  const [pagoImputar, setPagoImputar] = useState(null); // pago a cuenta al que se le asigna factura
   const [showAsignar, setShowAsignar] = useState(false);
   const [pagoSel, setPagoSel] = useState(null); // pago cuyo detalle (origen, facturas, medios) se muestra
 
@@ -380,6 +382,20 @@ const CuentaCorrienteProveedor = () => {
         )
       )}
 
+      {pagoImputar && (
+        <ImputarPagoModal
+          onHide={() => setPagoImputar(null)}
+          pagoId={pagoImputar._id}
+          proveedor={pagoImputar.proveedor}
+          fecha={pagoImputar.fecha}
+          disponible={aCuenta(pagoImputar)}
+          onImputado={async () => {
+            await recargarDetalle();
+            setPagoImputar(null);
+          }}
+        />
+      )}
+
       {showAsignar && (
         <AsignarSaldoModal
           onHide={() => setShowAsignar(false)}
@@ -468,6 +484,11 @@ const CuentaCorrienteProveedor = () => {
           )}
         </Modal.Body>
         <Modal.Footer>
+          {pagoSel && aCuenta(pagoSel) > 1 && (
+            <Button variant="outline-primary" onClick={() => { setPagoImputar(pagoSel); setPagoSel(null); }}>
+              Asignar factura
+            </Button>
+          )}
           <Button variant="outline-secondary" onClick={() => setPagoSel(null)}>
             Cerrar
           </Button>

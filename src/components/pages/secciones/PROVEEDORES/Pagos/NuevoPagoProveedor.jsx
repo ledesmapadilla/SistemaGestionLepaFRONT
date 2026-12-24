@@ -56,6 +56,9 @@ const filtrarProveedor = (opcion, texto) =>
 const totalFactura = (f) =>
   f.tipoFactura === "Factura X" || f.tipoFactura === "Factura B" ? f.total : f.total * 1.21;
 
+// Opción del desplegable de facturas para no imputar el pago a ninguna.
+const CUENTA_CORRIENTE = "cuenta-corriente";
+
 const NuevoPagoProveedor = () => {
   const navigate = useNavigate();
   const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm();
@@ -77,6 +80,8 @@ const NuevoPagoProveedor = () => {
   // Todos los proveedores: también se le puede pagar a cuenta al que no tiene facturas.
   const [nombresProveedores, setNombresProveedores] = useState([]);
   const [facturasCargadas, setFacturasCargadas] = useState(false);
+  // Eligió mandar a cuenta corriente lo que no se impute (la factura se asigna después).
+  const [aCuentaElegida, setACuentaElegida] = useState(false);
 
   const proveedorSeleccionado = watch("proveedor");
 
@@ -182,9 +187,10 @@ const NuevoPagoProveedor = () => {
   ]).sort((a, b) => a.localeCompare(b, "es"));
 
   // Sin facturas pendientes el pago va entero a cuenta corriente.
-  const pagoACuenta =
+  const sinPendientes =
     !!proveedorSeleccionado && facturasCargadas &&
     !todasFacturas.some((f) => mismoTexto(f.proveedor, proveedorSeleccionado));
+  const pagoACuenta = sinPendientes || aCuentaElegida;
 
   const etiquetaProveedor = (nombre) => {
     const saldo = saldoDe(nombre);
@@ -232,6 +238,11 @@ const NuevoPagoProveedor = () => {
 
   const agregarFactura = () => {
     if (!facturaElegida) return;
+    if (facturaElegida === CUENTA_CORRIENTE) {
+      setACuentaElegida(true);
+      setFacturaElegida("");
+      return;
+    }
     const factura = todasFacturas.find((f) => f._id === facturaElegida);
     if (!factura) return;
     setFacturasSeleccionadas((prev) => {
@@ -357,7 +368,7 @@ const NuevoPagoProveedor = () => {
     const totalSaldoSeleccionado = facturasSeleccionadas.reduce((sum, f) => sum + saldoFactura(f), 0);
 
     // Si no quedan facturas para agregar, el excedente se confirma al guardar.
-    if (totalMediosPago > totalSaldoSeleccionado + 0.01 && facturasDisponibles.length > 0) {
+    if (totalMediosPago > totalSaldoSeleccionado + 0.01 && facturasDisponibles.length > 0 && !aCuentaElegida) {
       Swal.fire({
         icon: "info",
         title: "Monto excedente",
@@ -442,7 +453,7 @@ const NuevoPagoProveedor = () => {
     // Lo que no cubre ninguna factura queda en cuenta corriente: se confirma antes,
     // por si es un monto mal escrito. Hasta $1 es redondeo.
     const excedente = totalMediosPago - totalFacturasPagadas;
-    if (excedente > 1) {
+    if (excedente > 1 && !aCuentaElegida) {
       const { isConfirmed } = await Swal.fire({
         icon: "question",
         title: "¿Cargar a cuenta corriente?",
@@ -573,6 +584,7 @@ const NuevoPagoProveedor = () => {
                     setValue("proveedor", opcion ? opcion.value : "", { shouldValidate: true });
                     setFacturasSeleccionadas([]);
                     setMediosPago([]);
+                    setACuentaElegida(false);
                   }}
                   styles={{
                     ...estilosSelect,
@@ -605,10 +617,19 @@ const NuevoPagoProveedor = () => {
             </div>
           )}
           {pagoACuenta && (
-            <span className="small text-muted">
-              {proveedorSeleccionado} no tiene facturas pendientes: el pago se carga a su cuenta corriente.
-              {mediosPago.length > 0 && ` Total: ${formatoMoneda(mediosPago.reduce((s, m) => s + parseMonto(m.monto), 0))}`}
-            </span>
+            <div className="d-flex align-items-center gap-3">
+              <span className="small text-muted">
+                {sinPendientes
+                  ? `${proveedorSeleccionado} no tiene facturas pendientes: el pago se carga a su cuenta corriente.`
+                  : facturasSeleccionadas.length > 0
+                    ? "Lo que sobre de las facturas elegidas va a cuenta corriente."
+                    : "El pago va a cuenta corriente, sin factura. Después se la podés asignar desde el listado de pagos."}
+                {mediosPago.length > 0 && ` A cuenta corriente: ${formatoMoneda(Math.max(0, mediosPago.reduce((s, m) => s + parseMonto(m.monto), 0) - totalPagado))}`}
+              </span>
+              {aCuentaElegida && (
+                <Button type="button" size="sm" variant="outline-danger" onClick={() => setACuentaElegida(false)}>Quitar</Button>
+              )}
+            </div>
           )}
           <div className="d-flex align-items-center gap-3">
             <div className="d-flex align-items-center gap-2">
@@ -626,6 +647,9 @@ const NuevoPagoProveedor = () => {
                       : "Seleccionar factura..."
                     : "Primero elegí un proveedor"}
                 </option>
+                {!!proveedorSeleccionado && !pagoACuenta && (
+                  <option value={CUENTA_CORRIENTE}>Cuenta corriente (sin asignar factura)</option>
+                )}
                 {facturasDisponibles.map((f) => (
                   <option key={f._id} value={f._id}>
                     {f.tipoFactura} N° {f.numeroFactura} — {formatearFecha(f.fecha)} — Saldo: {formatoMoneda(saldoFactura(f))}
@@ -633,7 +657,9 @@ const NuevoPagoProveedor = () => {
                 ))}
               </Form.Select>
             </div>
-            <Button type="button" variant="outline-primary" size="sm" onClick={agregarFactura} disabled={!facturaElegida}>+ Agregar Factura</Button>
+            <Button type="button" variant="outline-primary" size="sm" onClick={agregarFactura} disabled={!facturaElegida}>
+              {facturaElegida === CUENTA_CORRIENTE ? "+ Agregar" : "+ Agregar Factura"}
+            </Button>
           </div>
         </div>
 

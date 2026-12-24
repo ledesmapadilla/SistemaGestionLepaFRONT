@@ -3,6 +3,7 @@ import { Button, Table, Container, Spinner, Modal, Form } from "react-bootstrap"
 import XLSXStyle from "xlsx-js-style";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import ImputarPagoModal from "./ImputarPagoModal.jsx";
 import {
   listarPagosProveedores,
   borrarPagoProveedor,
@@ -55,6 +56,8 @@ const PagosProveedoresTabla = () => {
   const [loading, setLoading] = useState(true);
   const [pagoVerId, setPagoVerId] = useState(null);
   const pagoVer = pagos.find((p) => p._id === pagoVerId) || null;
+  const [pagoImputarId, setPagoImputarId] = useState(null);
+  const pagoImputar = pagos.find((p) => p._id === pagoImputarId) || null;
   const [filtroProveedor, setFiltroProveedor] = useState("");
   const [filtroMedio, setFiltroMedio] = useState("");
   const [filtroDesde, setFiltroDesde] = useState("");
@@ -339,6 +342,9 @@ const PagosProveedoresTabla = () => {
                   <td className="text-muted" title={p.observaciones || ""}>{p.observaciones || "-"}</td>
                   <td className="d-flex gap-1 justify-content-center align-items-center">
                     <Button size="sm" variant="outline-success" onClick={() => setPagoVerId(p._id)}>Ver</Button>
+                    {aCuenta(p) > 0 && (
+                      <Button size="sm" variant="outline-primary" onClick={() => setPagoImputarId(p._id)}>Asignar</Button>
+                    )}
                     <Button size="sm" variant="outline-danger" onClick={() => eliminar(p._id)}>Borrar</Button>
                   </td>
                 </tr>
@@ -347,6 +353,20 @@ const PagosProveedoresTabla = () => {
           </tbody>
         </Table>
         </div>
+      )}
+
+      {pagoImputar && (
+        <ImputarPagoModal
+          onHide={() => setPagoImputarId(null)}
+          pagoId={pagoImputar._id}
+          proveedor={pagoImputar.proveedor}
+          fecha={pagoImputar.fecha}
+          disponible={aCuenta(pagoImputar)}
+          onImputado={async () => {
+            await cargarPagos();
+            setPagoImputarId(null);
+          }}
+        />
       )}
 
       {/* Modal ver detalle */}

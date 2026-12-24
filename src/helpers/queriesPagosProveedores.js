@@ -58,6 +58,16 @@ export const borrarPagoProveedor = async (id) => {
   }
 };
 
+// Paga una factura pendiente con lo que un pago dejó a cuenta corriente.
+export const imputarPagoProveedor = async (id, imputacion) => {
+  try {
+    return await authFetch(`${base}/${id}/imputar`, { method: "POST", body: JSON.stringify(imputacion) });
+  } catch (error) {
+    console.error("Error al asignar factura al pago:", error);
+    return null;
+  }
+};
+
 // Asigna plata pagada de más (saldo negativo) a una factura ya pagada.
 export const crearAsignacionSaldo = async (asignacion) => {
   try {
