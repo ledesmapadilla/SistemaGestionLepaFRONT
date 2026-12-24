@@ -11,6 +11,7 @@ import { listarChequesEnCartera, actualizarEstadoCheque } from "../../../../../h
 import { crearChequePropio, listarChequesPropio } from "../../../../../helpers/queriesChequesPropio";
 import { mismoTexto, unicosTexto } from "../../../../../helpers/normTexto.js";
 import { obtenerCuentaCorrienteProveedor } from "../../../../../helpers/queriesCuentaCorrienteProveedor";
+import { listarProveedores } from "../../../../../helpers/queriesProveedores";
 import DevolucionProveedorModal from "./DevolucionProveedorModal.jsx";
 
 const hoy = new Date().toLocaleDateString("en-CA");
@@ -73,6 +74,9 @@ const NuevoPagoProveedor = () => {
   // Saldo por proveedor (cuenta corriente). Negativo = le pagamos de más y nos debe.
   const [saldosProveedor, setSaldosProveedor] = useState({});
   const [showDevolucion, setShowDevolucion] = useState(false);
+  // Todos los proveedores: también se le puede pagar a cuenta al que no tiene facturas.
+  const [nombresProveedores, setNombresProveedores] = useState([]);
+  const [facturasCargadas, setFacturasCargadas] = useState(false);
 
   const proveedorSeleccionado = watch("proveedor");
 
@@ -105,13 +109,18 @@ const NuevoPagoProveedor = () => {
   useEffect(() => {
     const cargar = async () => {
       try {
-        const [facturasResult, pagosResult, chequesCarteraResult, chequesProResult, ctaCteResult] = await Promise.allSettled([
+        const [facturasResult, pagosResult, chequesCarteraResult, chequesProResult, ctaCteResult, proveedoresResult] = await Promise.allSettled([
           listarFacturasProveedores("Pendiente"),
           listarPagosProveedores(),
           listarChequesEnCartera(),
           listarChequesPropio(),
           obtenerCuentaCorrienteProveedor(),
+          listarProveedores().then((r) => (r?.ok ? r.json() : [])),
         ]);
+
+        if (proveedoresResult.status === "fulfilled") {
+          setNombresProveedores(proveedoresResult.value.map((p) => p.razonsocial).filter(Boolean));
+        }
 
         if (ctaCteResult.status === "fulfilled") {
           const saldos = {};
@@ -133,6 +142,7 @@ const NuevoPagoProveedor = () => {
         setPagadoPorFactura(mapa);
 
         if (facturasResult.status === "fulfilled") {
+          setFacturasCargadas(true);
           setTodasFacturas(
             facturasResult.value.filter((f) => {
               if (f.tipoFactura === "Nota de Crédito") return false;
@@ -163,12 +173,18 @@ const NuevoPagoProveedor = () => {
     return clave ? saldosProveedor[clave] : 0;
   };
 
-  // Proveedores con facturas pendientes + los que tienen saldo negativo (nos deben
-  // plata porque se les pagó de más), para poder registrar la devolución.
-  const proveedoresConFacturas = unicosTexto([
+  // Todos los proveedores. Primero los nombres de facturas y cuenta corriente, para
+  // que el pago se guarde escrito igual que ahí.
+  const opcionesProveedor = unicosTexto([
     ...todasFacturas.map((f) => f.proveedor).filter(Boolean),
-    ...Object.keys(saldosProveedor).filter((p) => saldosProveedor[p] < -0.01),
-  ]).sort();
+    ...Object.keys(saldosProveedor),
+    ...nombresProveedores,
+  ]).sort((a, b) => a.localeCompare(b, "es"));
+
+  // Sin facturas pendientes el pago va entero a cuenta corriente.
+  const pagoACuenta =
+    !!proveedorSeleccionado && facturasCargadas &&
+    !todasFacturas.some((f) => mismoTexto(f.proveedor, proveedorSeleccionado));
 
   const etiquetaProveedor = (nombre) => {
     const saldo = saldoDe(nombre);
@@ -340,20 +356,13 @@ const NuevoPagoProveedor = () => {
     const totalMediosPago = mediosPago.reduce((sum, m) => sum + parseMonto(m.monto), 0);
     const totalSaldoSeleccionado = facturasSeleccionadas.reduce((sum, f) => sum + saldoFactura(f), 0);
 
-    if (totalMediosPago > totalSaldoSeleccionado + 0.01) {
-      if (facturasDisponibles.length > 0) {
-        Swal.fire({
-          icon: "info",
-          title: "Monto excedente",
-          text: "El pago supera el monto de las facturas seleccionadas. Por favor, agregá otra factura para aplicar el pago completo.",
-        });
-      } else {
-        Swal.fire({
-          icon: "info",
-          title: "Saldo a favor",
-          text: "No se adeudan más facturas. El saldo restante del pago se acreditará a futuras facturas.",
-        });
-      }
+    // Si no quedan facturas para agregar, el excedente se confirma al guardar.
+    if (totalMediosPago > totalSaldoSeleccionado + 0.01 && facturasDisponibles.length > 0) {
+      Swal.fire({
+        icon: "info",
+        title: "Monto excedente",
+        text: "El pago supera el monto de las facturas seleccionadas. Agregá otra factura o, al guardar, lo que sobra puede ir a cuenta corriente.",
+      });
     }
 
     setShowModalPago(false);
@@ -380,7 +389,7 @@ const NuevoPagoProveedor = () => {
   );
 
   const onSubmit = async (data) => {
-    if (facturasSeleccionadas.length === 0) {
+    if (facturasSeleccionadas.length === 0 && !pagoACuenta) {
       Swal.fire({ icon: "warning", title: "Sin facturas", text: "Agregá al menos una factura al pago" });
       return;
     }
@@ -428,6 +437,23 @@ const NuevoPagoProveedor = () => {
         text: `El total asignado a las facturas (${formatoMoneda(totalFacturasPagadas)}) no puede superar la suma de las formas de pago (${formatoMoneda(totalMediosPago)})`,
       });
       return;
+    }
+
+    // Lo que no cubre ninguna factura queda en cuenta corriente: se confirma antes,
+    // por si es un monto mal escrito. Hasta $1 es redondeo.
+    const excedente = totalMediosPago - totalFacturasPagadas;
+    if (excedente > 1) {
+      const { isConfirmed } = await Swal.fire({
+        icon: "question",
+        title: "¿Cargar a cuenta corriente?",
+        text: pagoACuenta
+          ? `${data.proveedor} no tiene facturas pendientes. El pago de ${formatoMoneda(excedente)} queda en su cuenta corriente.`
+          : `Sobran ${formatoMoneda(excedente)} después de pagar las facturas elegidas. Quedan en la cuenta corriente de ${data.proveedor}.`,
+        showCancelButton: true,
+        confirmButtonText: "Sí, cargar",
+        cancelButtonText: "Cancelar",
+      });
+      if (!isConfirmed) return;
     }
 
     const asignaciones = facturasSeleccionadas
@@ -537,7 +563,7 @@ const NuevoPagoProveedor = () => {
               <div style={{ width: "260px" }}>
                 <Select
                   menuPortalTarget={document.body}
-                  options={proveedoresConFacturas.map((nombre) => ({ value: nombre, label: etiquetaProveedor(nombre) }))}
+                  options={opcionesProveedor.map((nombre) => ({ value: nombre, label: etiquetaProveedor(nombre) }))}
                   placeholder="Buscar proveedor..."
                   noOptionsMessage={() => "Sin coincidencias"}
                   isClearable
@@ -578,6 +604,12 @@ const NuevoPagoProveedor = () => {
               </Button>
             </div>
           )}
+          {pagoACuenta && (
+            <span className="small text-muted">
+              {proveedorSeleccionado} no tiene facturas pendientes: el pago se carga a su cuenta corriente.
+              {mediosPago.length > 0 && ` Total: ${formatoMoneda(mediosPago.reduce((s, m) => s + parseMonto(m.monto), 0))}`}
+            </span>
+          )}
           <div className="d-flex align-items-center gap-3">
             <div className="d-flex align-items-center gap-2">
               <Form.Label className="mb-0 text-nowrap" style={{ width: "80px" }}>Factura</Form.Label>
@@ -607,7 +639,7 @@ const NuevoPagoProveedor = () => {
 
         <div className="d-flex justify-content-end mb-3 gap-2">
           <Button type="button" variant="outline-secondary" onClick={() => navigate("/pago-proveedores")}>Cancelar</Button>
-          {facturasSeleccionadas.length > 0 && (
+          {(facturasSeleccionadas.length > 0 || pagoACuenta) && (
             <Button type="button" variant="outline-primary" onClick={() => {
               if (mediosPago.length === 0) agregarMedioPago();
               setShowModalPago(true);

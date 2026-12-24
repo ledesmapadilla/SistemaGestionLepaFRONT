@@ -4,6 +4,7 @@ import XLSXStyle from "xlsx-js-style";
 import { useNavigate } from "react-router-dom";
 import { obtenerCuentaCorrienteProveedor } from "../../../../../helpers/queriesCuentaCorrienteProveedor";
 import { mismoTexto, unicosTexto } from "../../../../../helpers/normTexto.js";
+import AsignarSaldoModal from "./AsignarSaldoModal.jsx";
 
 const formatoMoneda = (valor) => {
   if (valor === undefined || valor === null) return "-";
@@ -33,6 +34,7 @@ const CuentaCorrienteProveedor = () => {
   const [busqueda, setBusqueda] = useState("");
   const [soloConDeuda, setSoloConDeuda] = useState(true);
   const [chequeSel, setChequeSel] = useState(null); // cheque/e-cheq cuyo detalle se muestra
+  const [showAsignar, setShowAsignar] = useState(false);
   const [pagoSel, setPagoSel] = useState(null); // pago cuyo detalle (origen, facturas, medios) se muestra
 
   useEffect(() => {
@@ -68,6 +70,16 @@ const CuentaCorrienteProveedor = () => {
     };
     cargarDetalle();
   }, [filtroProveedor]);
+
+  // Refresca el detalle sin spinner, para que el modal de asignar quede abierto.
+  const recargarDetalle = async () => {
+    try {
+      const data = await obtenerCuentaCorrienteProveedor(filtroProveedor);
+      setTodosProveedor(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Error al recargar cuenta corriente de proveedor:", error);
+    }
+  };
 
   const proveedores = useMemo(() => {
     return unicosTexto(todos.map((m) => m.proveedor)).sort();
@@ -112,6 +124,10 @@ const CuentaCorrienteProveedor = () => {
   const totalDebitos = movFiltrados.reduce((s, m) => s + (m.debito || 0), 0);
   const totalCreditos = movFiltrados.reduce((s, m) => s + (m.credito || 0), 0);
   const saldoTotal = totalDebitos - totalCreditos;
+  const facturasProveedor = movFiltrados.filter((m) => m.tipo === "Factura" && !m.esNota);
+  const puedeAsignar =
+    !!filtroProveedor && !loadingProveedor &&
+    (saldoTotal < -0.01 || facturasProveedor.some((f) => f.asignaciones?.length > 0));
 
   const exportarExcel = () => {
     const centerAlign = { horizontal: "center", vertical: "center" };
@@ -180,6 +196,9 @@ const CuentaCorrienteProveedor = () => {
       <h6 className="text-center mb-1">Cuenta Corriente Proveedores <small className="text-muted">(iva incluido)</small></h6>
       <div className="d-flex justify-content-end align-items-center mb-1">
         <div className="d-flex gap-2">
+          {puedeAsignar && (
+            <Button size="sm" variant="outline-primary" onClick={() => setShowAsignar(true)}>Asignar saldo a factura</Button>
+          )}
           {(filtroProveedor ? movConSaldo.length : resumenFiltrado.length) > 0 && (
             <Button size="sm" variant="outline-light" onClick={exportarExcel}>Excel</Button>
           )}
@@ -341,6 +360,11 @@ const CuentaCorrienteProveedor = () => {
                           </span>
                         ))
                       : m.descripcion}
+                    {m.asignaciones?.length > 0 && (
+                      <div className="text-success" style={{ fontSize: "0.8rem" }}>
+                        Pagado de más: {formatoMoneda(m.asignaciones.reduce((s, a) => s + a.monto, 0))}
+                      </div>
+                    )}
                   </td>
                   <td className="text-muted">{m.obra || "-"}</td>
                   <td>{m.debito ? formatoMoneda(m.debito) : "-"}</td>
@@ -354,6 +378,16 @@ const CuentaCorrienteProveedor = () => {
           </Table>
           </div>
         )
+      )}
+
+      {showAsignar && (
+        <AsignarSaldoModal
+          onHide={() => setShowAsignar(false)}
+          proveedor={filtroProveedor}
+          saldoAFavor={Math.max(0, -saldoTotal)}
+          facturas={facturasProveedor}
+          onCambio={recargarDetalle}
+        />
       )}
 
       <Modal show={!!pagoSel} onHide={() => setPagoSel(null)} centered size="lg">
@@ -398,6 +432,9 @@ const CuentaCorrienteProveedor = () => {
                 </Table>
               ) : (
                 <p className="text-muted mb-3">Pago a cuenta, sin facturas imputadas.</p>
+              )}
+              {pagoSel.imputaciones?.length > 0 && aCuenta(pagoSel) > 1 && (
+                <p className="mb-3">A cuenta corriente: {formatoMoneda(aCuenta(pagoSel))}</p>
               )}
 
               <div className="text-muted mb-1" style={{ fontSize: "0.85rem" }}>Medios de pago</div>
@@ -472,6 +509,10 @@ const CuentaCorrienteProveedor = () => {
     </div>
   );
 };
+
+// Parte del pago que no se imputó a ninguna factura.
+const aCuenta = (pago) =>
+  (pago.credito || 0) - (pago.imputaciones || []).reduce((s, i) => s + (i.montoPagado || 0), 0);
 
 const LinkPago = ({ onClick, children }) => (
   <span

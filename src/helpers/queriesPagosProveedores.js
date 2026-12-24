@@ -58,6 +58,25 @@ export const borrarPagoProveedor = async (id) => {
   }
 };
 
+// Asigna plata pagada de más (saldo negativo) a una factura ya pagada.
+export const crearAsignacionSaldo = async (asignacion) => {
+  try {
+    return await authFetch(`${base}/asignaciones`, { method: "POST", body: JSON.stringify(asignacion) });
+  } catch (error) {
+    console.error("Error al asignar saldo:", error);
+    return null;
+  }
+};
+
+export const borrarAsignacionSaldo = async (id) => {
+  try {
+    return await authFetch(`${base}/asignaciones/${id}`, { method: "DELETE" });
+  } catch (error) {
+    console.error("Error al borrar asignación:", error);
+    return null;
+  }
+};
+
 // Devoluciones: un proveedor al que se le pagó de más nos devuelve la plata.
 export const listarDevolucionesProveedores = async () => {
   const res = await authFetch(`${base}/devoluciones`);

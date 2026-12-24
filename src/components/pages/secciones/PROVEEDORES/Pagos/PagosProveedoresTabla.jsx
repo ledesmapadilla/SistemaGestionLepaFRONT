@@ -27,6 +27,18 @@ const totalFactura = (f) =>
 const totalPago = (pago) =>
   (pago?.pagos || []).reduce((sum, p) => sum + (p.montoPagado || 0), 0);
 
+// Lo que salió de verdad: incluye lo que quedó a cuenta corriente, sin factura.
+const totalSalida = (pago) =>
+  (pago?.mediosPago || []).reduce((sum, m) => sum + (m.monto || 0), 0) || totalPago(pago);
+
+const aCuenta = (pago) => {
+  const excedente = totalSalida(pago) - totalPago(pago);
+  return excedente > 1 ? excedente : 0;
+};
+
+const facturasTexto = (pago) =>
+  (pago.pagos || []).map((i) => `N°${i.factura?.numeroFactura}`).join(", ") || "A cuenta corriente";
+
 // Devolución de un proveedor al que se le pagó de más: se muestra en negativo.
 const totalDevolucion = (d) =>
   (d?.mediosPago || []).reduce((sum, m) => sum + (m.monto || 0), 0);
@@ -127,10 +139,10 @@ const PagosProveedoresTabla = () => {
     ] : [
       formatearFecha(p.fecha),
       p.proveedor,
-      (p.pagos || []).map((i) => `N°${i.factura?.numeroFactura}`).join(", "),
+      facturasTexto(p),
       [...new Set((p.pagos || []).map((i) => i.factura?.obra).filter(Boolean))].join(", ") || "-",
       (totalSaldoPorPago[p._id] ?? 0) + totalPago(p),
-      totalPago(p),
+      totalSalida(p),
       totalSaldoPorPago[p._id] ?? 0,
       (p.mediosPago || []).map((m) => m.medioPago).join(", ") || "-",
       p.observaciones || "-",
@@ -306,13 +318,18 @@ const PagosProveedoresTabla = () => {
                   <td>{formatearFecha(p.fecha)}</td>
                   <td>{p.proveedor}</td>
                   <td className="text-muted">
-                    {(p.pagos || []).map((i) => `N°${i.factura?.numeroFactura}`).join(", ")}
+                    {facturasTexto(p)}
                   </td>
                   <td className="text-muted">
                     {[...new Set((p.pagos || []).map((i) => i.factura?.obra).filter(Boolean))].join(", ") || "-"}
                   </td>
                   <td>{formatoMoneda((totalSaldoPorPago[p._id] ?? 0) + totalPago(p))}</td>
-                  <td>{formatoMoneda(totalPago(p))}</td>
+                  <td>
+                    {formatoMoneda(totalSalida(p))}
+                    {aCuenta(p) > 0 && p.pagos?.length > 0 && (
+                      <div className="text-muted">A cta. cte.: {formatoMoneda(aCuenta(p))}</div>
+                    )}
+                  </td>
                   <td>{formatoMoneda(totalSaldoPorPago[p._id] ?? 0)}</td>
                   <td>
                     {(p.mediosPago?.length > 0)
@@ -390,10 +407,18 @@ const PagosProveedoresTabla = () => {
                 <td></td>
                 <td></td>
               </tr>
+              {aCuenta(pagoVer) > 0 && (
+                <tr>
+                  <td colSpan={3} className="text-end">A cuenta corriente:</td>
+                  <td></td>
+                  <td>{formatoMoneda(aCuenta(pagoVer))}</td>
+                  <td></td>
+                </tr>
+              )}
               <tr>
                 <td colSpan={3} className="text-end">Total pagado:</td>
                 <td></td>
-                <td>{formatoMoneda(totalPago(pagoVer))}</td>
+                <td>{formatoMoneda(totalSalida(pagoVer))}</td>
                 <td></td>
               </tr>
               <tr>
