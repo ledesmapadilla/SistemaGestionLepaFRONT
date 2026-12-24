@@ -121,8 +121,17 @@ const CuentaCorrienteProveedor = () => {
     );
   }, [movConSaldo, filtroFactura]);
 
-  const totalDebitos = movFiltrados.reduce((s, m) => s + (m.debito || 0), 0);
-  const totalCreditos = movFiltrados.reduce((s, m) => s + (m.credito || 0), 0);
+  // Con filtro de factura, de cada pago cuenta solo lo imputado a las facturas buscadas:
+  // un mismo pago puede cancelar varias.
+  const textoFactura = filtroFactura.trim().toLowerCase();
+  const creditoDe = (m) =>
+    textoFactura && m.tipo === "Pago"
+      ? (m.imputaciones || [])
+          .filter((i) => String(i.numeroFactura || "").toLowerCase().includes(textoFactura))
+          .reduce((s, i) => s + (i.montoPagado || 0), 0)
+      : m.credito || 0;
+  const totalDebitos = movVisibles.reduce((s, m) => s + (m.debito || 0), 0);
+  const totalCreditos = movVisibles.reduce((s, m) => s + creditoDe(m), 0);
 
   const exportarExcel = () => {
     const centerAlign = { horizontal: "center", vertical: "center" };
@@ -236,7 +245,7 @@ const CuentaCorrienteProveedor = () => {
         </div>
 
         {/* Totales — centro */}
-        {!loading && (filtroProveedor ? movConSaldo.length : resumenFiltrado.length) > 0 ? (() => {
+        {!loading && (filtroProveedor ? movVisibles.length : resumenFiltrado.length) > 0 ? (() => {
           const totPagar = filtroProveedor
             ? totalDebitos
             : resumenFiltrado.reduce((s, r) => s + r.debito, 0);
