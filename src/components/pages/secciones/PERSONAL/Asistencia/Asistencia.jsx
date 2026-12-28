@@ -167,6 +167,9 @@ const Asistencia = () => {
     ...Array(primerDiaSemana).fill(null),
     ...Array.from({ length: diasEnMes }, (_, i) => i + 1),
   ];
+  // La última fila se completa hasta el domingo: así la semana que sigue en el
+  // mes (o el año) siguiente también muestra Resumen y Gastos Semanal.
+  while (celdas.length % 7 !== 0) celdas.push(null);
 
   const filtrarPersonalParaDia = (key) =>
     personalVisible.filter((p) => {
