@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Table, Button, Spinner, Form, Card } from "react-bootstrap";
+import { Table, Button, Spinner, Form, Card, Modal } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import XLSXStyle from "xlsx-js-style";
 
 import { listarAceites, registrarCompraAPI, registrarConsumoAPI, borrarAceite, editarCompraAPI, borrarCompraAPI } from "../../../../../helpers/queriesAceites";
 import { listarMaquinas } from "../../../../../helpers/queriesMaquinas";
+import { normTexto } from "../../../../../helpers/normTexto.js";
 
 import AceiteCompraModal from "./AceiteCompraModal";
 import AceiteConsumoModal from "./AceiteConsumoModal";
@@ -19,6 +20,7 @@ const AceiteTabla = () => {
   const [showCompraModal, setShowCompraModal] = useState(false);
   const [showConsumoModal, setShowConsumoModal] = useState(false);
   const [showEditConsumoModal, setShowEditConsumoModal] = useState(false);
+  const [showResumen, setShowResumen] = useState(false);
   const [consumoAEditar, setConsumoAEditar] = useState(null);
 
   const [filtroTipo, setFiltroTipo] = useState("");
@@ -80,6 +82,19 @@ const AceiteTabla = () => {
   // Listas únicas para filtros
   const tiposUnicos = [...new Set(consumos.map((c) => c.tipoAceite))];
   const maquinasUnicas = [...new Set(consumos.map((c) => c.maquina).filter(Boolean))];
+
+  // Resumen: litros consumidos por máquina y tipo de aceite (sin aplicar los filtros)
+  const porMaquina = {};
+  consumos.forEach((c) => {
+    const clave = normTexto(c.maquina);
+    if (!porMaquina[clave]) porMaquina[clave] = { maquina: c.maquina || "Sin máquina", litros: {} };
+    const { litros } = porMaquina[clave];
+    litros[c.tipoAceite] = (litros[c.tipoAceite] || 0) + (Number(c.litros) || 0);
+  });
+  const resumenMaquinas = Object.values(porMaquina).sort((a, b) =>
+    a.maquina.localeCompare(b.maquina, "es", { numeric: true })
+  );
+  const tiposResumen = [...tiposUnicos].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
 
   // Filtrar consumos
   const consumosFiltrados = consumos.filter((c) => {
@@ -240,6 +255,7 @@ const AceiteTabla = () => {
         <div className="d-flex gap-2">
           <Button size="sm" variant="outline-primary" onClick={() => setShowCompraModal(true)}>Compra de Aceite</Button>
           <Button size="sm" variant="outline-danger" onClick={() => setShowConsumoModal(true)}>Consumo de Aceite</Button>
+          <Button size="sm" variant="outline-info" onClick={() => setShowResumen(true)}>Resumen</Button>
         </div>
         <div className="d-flex gap-2">
           <Button size="sm" variant="outline-light" onClick={exportarExcel}>Excel</Button>
@@ -260,14 +276,14 @@ const AceiteTabla = () => {
       </div>
 
       <div className="d-flex gap-2 mb-3">
-        <div className="position-relative flex-fill">
+        <div className="position-relative" style={{ width: 200 }}>
           <Form.Select size="sm" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} style={filtroTipo ? { backgroundImage: "none" } : {}}>
             <option value="">Tipo de Aceite (todos)</option>
             {tiposUnicos.map((t) => <option key={t} value={t}>{t}</option>)}
           </Form.Select>
           {filtroTipo && <button type="button" className="btn btn-sm text-warning position-absolute top-50 translate-middle-y end-0 me-1 p-0 border-0 fw-bold" aria-label="Limpiar" onClick={() => setFiltroTipo("")}>✕</button>}
         </div>
-        <div className="position-relative flex-fill">
+        <div className="position-relative" style={{ width: 200 }}>
           <Form.Select size="sm" value={filtroMaquina} onChange={(e) => setFiltroMaquina(e.target.value)} style={filtroMaquina ? { backgroundImage: "none" } : {}}>
             <option value="">Máquina (todas)</option>
             {maquinasUnicas.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -312,6 +328,39 @@ const AceiteTabla = () => {
         </Table>
       </div>
     </div>
+
+      <Modal show={showResumen} onHide={() => setShowResumen(false)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title className="w-100 text-center">Consumo de aceites por máquina</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
+            <Table striped bordered hover className="text-center align-middle mb-0" size="sm">
+              <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
+                <tr>
+                  <th>Máquina</th>
+                  {tiposResumen.map((t) => <th key={t}>{t} (lts)</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {resumenMaquinas.length === 0 ? (
+                  <tr><td className="py-3">No hay consumos registrados</td></tr>
+                ) : (
+                  resumenMaquinas.map((r) => (
+                    <tr key={r.maquina}>
+                      <td>{r.maquina}</td>
+                      {tiposResumen.map((t) => <td key={t}>{r.litros[t] ? r.litros[t].toLocaleString("es-AR") : "-"}</td>)}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </Table>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button size="sm" variant="outline-success" onClick={() => setShowResumen(false)}>Cerrar</Button>
+        </Modal.Footer>
+      </Modal>
 
       <AceiteCompraModal
         show={showCompraModal}
