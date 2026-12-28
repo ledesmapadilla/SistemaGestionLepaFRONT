@@ -21,7 +21,6 @@ const AceiteTablaCompra = () => {
 
   const cargarDatos = async () => {
     try {
-      setLoading(true);
       const resp = await listarAceites();
       if (resp?.ok) setAceites(await resp.json());
     } catch (error) {

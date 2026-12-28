@@ -34,7 +34,6 @@ const AceiteTabla = () => {
 
   const cargarDatos = async () => {
     try {
-      setLoading(true);
       const [respAceites, respMaquinas] = await Promise.all([
         listarAceites(),
         listarMaquinas()
