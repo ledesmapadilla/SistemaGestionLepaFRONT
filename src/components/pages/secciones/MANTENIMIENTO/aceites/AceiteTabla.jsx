@@ -276,40 +276,40 @@ const AceiteTabla = () => {
         </div>
       </div>
 
-      <div>
-            <Table striped bordered hover className="text-center align-middle mb-0" size="sm">
-              <thead className="table-dark">
-                <tr>
-                  <th>Fecha</th>
-                  <th>Tipo Aceite</th>
-                  <th>Litros</th>
-                  <th>Máquina</th>
-                  <th>Observaciones</th>
-                  <th></th>
+      <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
+        <Table striped bordered hover className="text-center align-middle mb-0" size="sm">
+          <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo Aceite</th>
+              <th>Litros</th>
+              <th>Máquina</th>
+              <th>Observaciones</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {consumosFiltrados.length === 0 ? (
+              <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
+            ) : (
+              consumosFiltrados.map((c, i) => (
+                <tr key={c._id || i}>
+                  <td>{mostrarFechaDMY(c.fecha)}</td>
+                  <td>{c.tipoAceite}</td>
+                  <td>{c.litros}</td>
+                  <td>{c.maquina || "-"}</td>
+                  <td>{c.observaciones || "-"}</td>
+                  <td>
+                    <div className="d-flex gap-1 justify-content-center">
+                      <Button size="sm" variant="outline-warning" onClick={() => abrirEditarConsumo(c)}>Editar</Button>
+                      <Button size="sm" variant="outline-danger" onClick={() => handleBorrarConsumo(c)}>Borrar</Button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {consumosFiltrados.length === 0 ? (
-                  <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
-                ) : (
-                  consumosFiltrados.map((c, i) => (
-                    <tr key={c._id || i}>
-                      <td>{mostrarFechaDMY(c.fecha)}</td>
-                      <td>{c.tipoAceite}</td>
-                      <td>{c.litros}</td>
-                      <td>{c.maquina || "-"}</td>
-                      <td>{c.observaciones || "-"}</td>
-                      <td>
-                        <div className="d-flex gap-1 justify-content-center">
-                          <Button size="sm" variant="outline-warning" onClick={() => abrirEditarConsumo(c)}>Editar</Button>
-                          <Button size="sm" variant="outline-danger" onClick={() => handleBorrarConsumo(c)}>Borrar</Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </Table>
+              ))
+            )}
+          </tbody>
+        </Table>
       </div>
     </div>
 
