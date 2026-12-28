@@ -9,7 +9,7 @@ import AsyncButton from "../../../../shared/AsyncButton";
 const hoyLocal = () => new Date().toLocaleDateString("en-CA");
 
 const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo = null }) => {
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm();
   const [aceites, setAceites] = useState([]);
   const [maquinas, setMaquinas] = useState([]);
 
@@ -52,6 +52,8 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
   }, [show]);
 
   const tiposUnicos = [...new Set(aceites.map((a) => a.tipo))];
+
+  const esAjuste = watch("maquina") === "Ajuste";
 
   const sinScroll = (e) => e.target.blur();
 
@@ -111,7 +113,7 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
             <Col md={6}>
               <Form.Group className="mb-2">
                 <Form.Label>Máquina *</Form.Label>
-                <Form.Select {...register("maquina", { required: "Seleccione una máquina" })}>
+                <Form.Select {...register("maquina", { required: "Seleccione una máquina", deps: ["observaciones"] })}>
                   <option value="">-- Seleccionar --</option>
                   {maquinas
                     .filter((m) => {
@@ -127,7 +129,9 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
                         {m.maquina} {m.patente ? `(${m.patente})` : ""}
                       </option>
                     ))}
-                  <option value="Otras">Otras</option>
+                  <option value="Ajuste">Ajuste</option>
+                  {/* Consumos viejos cargados como "Otras": se conserva solo al editarlos */}
+                  {editando && consumo?.maquina === "Otras" && <option value="Otras">Otras</option>}
                 </Form.Select>
                 <Form.Text className="text-danger">{errors.maquina?.message}</Form.Text>
               </Form.Group>
@@ -136,13 +140,17 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label>Observaciones</Form.Label>
+                <Form.Label>Observaciones{esAjuste ? " *" : ""}</Form.Label>
                 <Form.Control
                   as="textarea"
                   rows={2}
                   placeholder="Notas adicionales..."
-                  {...register("observaciones")}
+                  {...register("observaciones", {
+                    validate: (v, datos) =>
+                      datos.maquina !== "Ajuste" || !!v?.trim() || "En un ajuste las observaciones son obligatorias",
+                  })}
                 />
+                <Form.Text className="text-danger">{errors.observaciones?.message}</Form.Text>
               </Form.Group>
             </Col>
           </Row>
