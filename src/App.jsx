@@ -22,6 +22,7 @@ import Footer from "./components/shared/Footer";
 import Menu from "./components/shared/Menu";
 import BotonFoco from "./components/shared/BotonFoco";
 import BotonReunion from "./components/shared/BotonReunion";
+import AvisoAceite from "./components/shared/AvisoAceite";
 import PendientesModalHost from "./components/shared/PendientesModalHost";
 import ResumenModal from "./components/shared/ResumenModal";
 import { PendientesModalProvider } from "./context/PendientesModalContext";
@@ -150,6 +151,7 @@ function App() {
                 <Suspense fallback={<PageSpinner />}>
                   <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
                     <Inicio />
+                    <AvisoAceite />
                     <Footer style={{ backgroundColor: "#000", marginTop: 0 }} />
                   </div>
                 </Suspense>
@@ -247,6 +249,7 @@ function App() {
                   <Footer />
                   <BotonFoco />
                   <BotonReunion />
+                  <AvisoAceite />
                   <PendientesModalHost />
                   <ResumenModal />
                 </PendientesModalProvider>
