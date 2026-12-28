@@ -1,7 +1,7 @@
 // Gota roja en la pestaña lateral izquierda, debajo de Reunión. Aparece solo si
 // algún aceite tiene poco stock (el límite lo define el backend) y lleva a
 // Movimientos de Aceites.
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { listarStockBajo, EVENTO_ACEITES } from "../../helpers/queriesAceites";
 import { hoverPestana, TRANSICION_PESTANA } from "./pestanaLateral";
@@ -13,36 +13,49 @@ const SOMBRA_HOVER = "5px 6px 16px rgba(0,0,0,0.32)";
 
 // Al navegar se vuelve a consultar solo si pasó este tiempo.
 const VIGENCIA_MS = 5 * 60 * 1000;
+
+// El dato vive fuera del componente: si se cambia de pantalla mientras la
+// consulta está en curso, la respuesta igual actualiza la gota.
 let ultimaConsulta = 0;
-let ultimosBajos = [];
+let nroConsulta = 0;
+let bajosActuales = [];
+const suscriptores = new Set();
+const suscribir = (fn) => {
+  suscriptores.add(fn);
+  return () => suscriptores.delete(fn);
+};
+const leerBajos = () => bajosActuales;
+
+const consultar = async () => {
+  ultimaConsulta = Date.now();
+  const nro = ++nroConsulta;
+  try {
+    const resp = await listarStockBajo();
+    if (!resp?.ok) throw new Error("No se pudo consultar el stock de aceites");
+    const datos = await resp.json();
+    if (nro !== nroConsulta) return; // ya hay una consulta más nueva
+    bajosActuales = datos;
+    suscriptores.forEach((fn) => fn());
+  } catch (error) {
+    if (nro === nroConsulta) ultimaConsulta = 0; // reintenta al cambiar de pantalla
+    console.error("Error consultando stock de aceites:", error);
+  }
+};
 
 export default function AvisoAceite() {
-  const [bajos, setBajos] = useState(ultimosBajos);
+  const bajos = useSyncExternalStore(suscribir, leerBajos);
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   useEffect(() => {
-    let activo = true;
-    const consultar = async () => {
-      ultimaConsulta = Date.now();
-      try {
-        const resp = await listarStockBajo();
-        if (!resp?.ok) return;
-        ultimosBajos = await resp.json();
-        if (activo) setBajos(ultimosBajos);
-      } catch (error) {
-        console.error("Error consultando stock de aceites:", error);
-      }
-    };
-
     if (Date.now() - ultimaConsulta > VIGENCIA_MS) consultar();
-    // Compras, consumos y ediciones avisan para actualizar la gota al instante.
-    window.addEventListener(EVENTO_ACEITES, consultar);
-    return () => {
-      activo = false;
-      window.removeEventListener(EVENTO_ACEITES, consultar);
-    };
   }, [pathname]);
+
+  // Compras, consumos y ediciones avisan para actualizar la gota al instante.
+  useEffect(() => {
+    window.addEventListener(EVENTO_ACEITES, consultar);
+    return () => window.removeEventListener(EVENTO_ACEITES, consultar);
+  }, []);
 
   if (bajos.length === 0) return null;
 
