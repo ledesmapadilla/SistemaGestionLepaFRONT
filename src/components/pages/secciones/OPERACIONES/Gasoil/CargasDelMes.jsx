@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, Col, Form, Modal, Row, Spinner, Table } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { listarCargasGasoilDelMes } from "../../../../../helpers/queriesPublicoGasoil.js";
@@ -46,6 +46,8 @@ const CargasDelMes = () => {
   const [error, setError] = useState("");
   // Día abierto en el modal de detalle, o null si está cerrado.
   const [diaAbierto, setDiaAbierto] = useState(null);
+  // La tarjeta de hoy: solo existe cuando se mira el mes actual.
+  const tarjetaHoy = useRef(null);
 
   const anios = useMemo(() => {
     const hasta = Math.max(hoy.getFullYear(), ANIO_MINIMO);
@@ -87,6 +89,12 @@ const CargasDelMes = () => {
     };
   }, [anio, mes]);
 
+  // Con las tarjetas ya dibujadas, la pantalla se posiciona en el día de hoy en
+  // vez de quedar a principio de mes. En otro mes no hay tarjeta de hoy.
+  useEffect(() => {
+    if (!cargando) tarjetaHoy.current?.scrollIntoView({ block: "center" });
+  }, [cargando]);
+
   // { "YYYY-MM-DD": [{ maquina, litros }] } con una fila por máquina: si la
   // misma máquina se cargó dos veces en el día, los litros se suman.
   const maquinasPorFecha = useMemo(() => {
@@ -120,6 +128,8 @@ const CargasDelMes = () => {
       };
     });
   }, [anio, mes, maquinasPorFecha]);
+
+  const fechaHoy = hoy.toLocaleDateString("en-CA");
 
   return (
     <div className="mx-auto px-3 py-3" style={{ maxWidth: "480px" }}>
@@ -170,22 +180,22 @@ const CargasDelMes = () => {
       ) : (
         <Row className="g-2">
           {dias.map((datosDia) => {
-            const { dia, diaSemana, maquinas } = datosDia;
+            const { dia, fecha, diaSemana, maquinas } = datosDia;
             const hubo = maquinas.length > 0;
 
             return (
-              <Col xs={6} key={dia}>
+              <Col xs={6} key={dia} ref={fecha === fechaHoy ? tarjetaHoy : undefined}>
                 {/* Los días sin cargas no se pueden tocar: no hay detalle que
                     mostrar. */}
                 <Card
                   role={hubo ? "button" : undefined}
                   onClick={hubo ? () => setDiaAbierto(datosDia) : undefined}
                   style={hubo ? { cursor: "pointer" } : undefined}
-                  className={`h-100 ${hubo ? "bg-success-subtle border-success-subtle" : "bg-body-tertiary border-secondary-subtle"}`}
+                  className={`h-100 ${hubo ? "bg-success border-success text-white" : "bg-body-tertiary border-secondary-subtle"}`}
                 >
                   <Card.Body className="px-2 py-2" style={{ minHeight: "78px" }}>
                     <div
-                      className="text-muted text-uppercase mb-1"
+                      className={`${hubo ? "text-white" : "text-muted"} text-uppercase mb-1`}
                       style={{ fontSize: "0.75rem" }}
                     >
                       {diaSemana} {dia}
