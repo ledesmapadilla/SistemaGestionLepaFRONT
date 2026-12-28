@@ -209,7 +209,8 @@ const AceiteTabla = () => {
         setConsumoAEditar(null);
         cargarDatos();
       } else {
-        Swal.fire("Error", "No se pudo actualizar", "error");
+        const err = await resp?.json().catch(() => null);
+        Swal.fire("Error", err?.msg || "No se pudo actualizar", "error");
       }
     } catch (error) {
       Swal.fire("Error", "Error de conexión", "error");

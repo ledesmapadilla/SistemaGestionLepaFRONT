@@ -5,6 +5,9 @@ import { listarAceites } from "../../../../../helpers/queriesAceites";
 import { listarMaquinas } from "../../../../../helpers/queriesMaquinas";
 import AsyncButton from "../../../../shared/AsyncButton";
 
+// "AAAA-MM-DD" de hoy: no se cargan fechas futuras.
+const hoyLocal = () => new Date().toLocaleDateString("en-CA");
+
 const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo = null }) => {
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
   const [aceites, setAceites] = useState([]);
@@ -63,17 +66,21 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Fecha *</Form.Label>
+                <Form.Label>Fecha *</Form.Label>
                 <Form.Control
                   type="date"
-                  {...register("fecha", { required: "La fecha es obligatoria" })}
+                  max={hoyLocal()}
+                  {...register("fecha", {
+                    required: "La fecha es obligatoria",
+                    validate: (v) => v <= hoyLocal() || "La fecha no puede ser futura",
+                  })}
                 />
                 <Form.Text className="text-danger">{errors.fecha?.message}</Form.Text>
               </Form.Group>
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Tipo de Aceite *</Form.Label>
+                <Form.Label>Tipo de Aceite *</Form.Label>
                 <Form.Select {...register("tipoAceite", { required: "Seleccione el tipo" })}>
                   <option value="">-- Seleccionar --</option>
                   {tiposUnicos.map((tipo) => (
@@ -87,7 +94,7 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Litros *</Form.Label>
+                <Form.Label>Litros *</Form.Label>
                 <InputGroup>
                   <Form.Control
                     type="number"
@@ -103,7 +110,7 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Máquina *</Form.Label>
+                <Form.Label>Máquina *</Form.Label>
                 <Form.Select {...register("maquina", { required: "Seleccione una máquina" })}>
                   <option value="">-- Seleccionar --</option>
                   {maquinas
@@ -129,7 +136,7 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Observaciones</Form.Label>
+                <Form.Label>Observaciones</Form.Label>
                 <Form.Control
                   as="textarea"
                   rows={2}

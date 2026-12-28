@@ -5,6 +5,9 @@ import { listarProveedores } from "../../../../../helpers/queriesProveedores";
 import { listarAceites } from "../../../../../helpers/queriesAceites";
 import AsyncButton from "../../../../shared/AsyncButton";
 
+// "AAAA-MM-DD" de hoy: no se cargan fechas futuras.
+const hoyLocal = () => new Date().toLocaleDateString("en-CA");
+
 const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = null }) => {
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
   const [proveedores, setProveedores] = useState([]);
@@ -72,7 +75,11 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
                 <Form.Label className="fw-bold">Fecha *</Form.Label>
                 <Form.Control
                   type="date"
-                  {...register("fecha", { required: "La fecha es obligatoria" })}
+                  max={hoyLocal()}
+                  {...register("fecha", {
+                    required: "La fecha es obligatoria",
+                    validate: (v) => v <= hoyLocal() || "La fecha no puede ser futura",
+                  })}
                 />
                 <Form.Text className="text-danger">{errors.fecha?.message}</Form.Text>
               </Form.Group>
