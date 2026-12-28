@@ -11,6 +11,10 @@ import { normTexto } from "../../../../../helpers/normTexto.js";
 import AceiteCompraModal from "./AceiteCompraModal";
 import AceiteConsumoModal from "./AceiteConsumoModal";
 
+// Mismo criterio que la gota roja de aviso (listarStockBajo en el backend):
+// 50 litros o menos, sin contar la grasa.
+const esStockBajo = ({ tipo, saldo }) => Math.round(saldo * 100) / 100 <= 50 && !/^\s*grasa\b/i.test(tipo);
+
 const AceiteTabla = () => {
   const navigate = useNavigate();
   const [aceites, setAceites] = useState([]);
@@ -270,7 +274,7 @@ const AceiteTabla = () => {
 
       <div className="d-flex flex-wrap gap-2 mb-3">
         {resumen.map((item) => (
-          <Card key={item._id} className="flex-fill text-center" style={{ minWidth: 170 }}>
+          <Card key={item._id} className={`flex-fill text-center ${esStockBajo(item) ? "border-danger" : ""}`} style={{ minWidth: 170 }}>
             <Card.Body className="p-2">
               <div className="small text-muted">Stock {item.tipo}</div>
               <div className="fs-4 text-success">{item.saldo.toLocaleString("es-AR")} lts</div>
