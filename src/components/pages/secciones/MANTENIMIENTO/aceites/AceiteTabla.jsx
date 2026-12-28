@@ -253,7 +253,7 @@ const AceiteTabla = () => {
             <Card.Body className="p-2">
               <div className="small text-muted">Stock {item.tipo}</div>
               <div className="fs-4 text-success">{item.saldo.toLocaleString("es-AR")} lts</div>
-              <Button size="sm" variant="outline-primary" className="mt-1" onClick={() => navigate(`/compras-aceites?tipo=${encodeURIComponent(item.tipo)}`)}>Ver detalle de compra</Button>
+              <Button size="sm" variant="outline-primary" className="mt-1 py-0 px-2" style={{ fontSize: "0.7rem" }} onClick={() => navigate(`/compras-aceites?tipo=${encodeURIComponent(item.tipo)}`)}>Ver detalle de compra</Button>
             </Card.Body>
           </Card>
         ))}
