@@ -72,7 +72,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Fecha *</Form.Label>
+                <Form.Label>Fecha *</Form.Label>
                 <Form.Control
                   type="date"
                   max={hoyLocal()}
@@ -86,7 +86,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Proveedor *</Form.Label>
+                <Form.Label>Proveedor *</Form.Label>
                 <Form.Select {...register("proveedor", { required: "Seleccione un proveedor" })}>
                   <option value="">-- Seleccionar --</option>
                   {proveedores.map((p) => (
@@ -100,7 +100,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Tipo de Aceite *</Form.Label>
+                <Form.Label>Tipo de Aceite *</Form.Label>
                 <Form.Select {...register("tipoAceite", { required: "Seleccione el tipo" })}>
                   <option value="">-- Seleccionar --</option>
                   {tiposUnicos.map((tipo) => (
@@ -112,7 +112,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Marca *</Form.Label>
+                <Form.Label>Marca *</Form.Label>
                 <Form.Control
                   type="text"
                   placeholder="Ej: Shell, YPF, Total"
@@ -125,7 +125,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
           <Row>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Cantidad *</Form.Label>
+                <Form.Label>Cantidad *</Form.Label>
                 <InputGroup>
                   <Form.Control
                     type="number"
@@ -141,7 +141,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
-                <Form.Label className="fw-bold">Precio *</Form.Label>
+                <Form.Label>Precio *</Form.Label>
                 <InputGroup>
                   <InputGroup.Text>$</InputGroup.Text>
                   <Form.Control
@@ -157,7 +157,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
             </Col>
           </Row>
           <Form.Group className="mb-2">
-            <Form.Label className="fw-bold">Observaciones</Form.Label>
+            <Form.Label>Observaciones</Form.Label>
             <Form.Control
               as="textarea"
               rows={2}

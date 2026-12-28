@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { Table, Button, Spinner, Form } from "react-bootstrap";
+import { Table, Button, Spinner, Form, Card } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import XLSXStyle from "xlsx-js-style";
 
 import { listarAceites, registrarCompraAPI, registrarConsumoAPI, borrarAceite, editarCompraAPI, borrarCompraAPI } from "../../../../../helpers/queriesAceites";
 import { listarMaquinas } from "../../../../../helpers/queriesMaquinas";
@@ -153,23 +154,29 @@ const AceiteTabla = () => {
     }
   };
 
-  // --- VER CONSUMO ---
-  const handleVerConsumo = (c) => {
-    Swal.fire({
-      title: '<span style="font-weight:400">Detalle del Consumo</span>',
-      html: `
-        <div style="text-align:left">
-          <p>Fecha: ${mostrarFechaDMY(c.fecha)}</p>
-          <p>Tipo de Aceite: ${c.tipoAceite}</p>
-          <p>Litros: ${c.litros}</p>
-          <p>Máquina: ${c.maquina || "-"}</p>
-          <p>Obra: ${c.obra || "-"}</p>
-          <p>Observaciones: ${c.observaciones || "-"}</p>
-        </div>
-      `,
-      confirmButtonText: "Cerrar",
-      confirmButtonColor: "#198754",
-    });
+  // --- EXCEL ---
+  const exportarExcel = () => {
+    const centro = { alignment: { horizontal: "center", vertical: "center" } };
+    const izquierda = { alignment: { horizontal: "left", vertical: "center" } };
+    const headers = ["Fecha", "Tipo Aceite", "Litros", "Máquina", "Observaciones"];
+
+    const ws = XLSXStyle.utils.aoa_to_sheet([
+      [{ v: "Movimientos de Aceites", t: "s", s: { ...izquierda, font: { bold: true, sz: 14 } } }],
+      [{ v: `Fecha: ${new Date().toLocaleDateString("es-AR")}`, t: "s", s: izquierda }],
+      headers.map((h) => ({ v: h, t: "s", s: { ...centro, font: { bold: true } } })),
+      ...consumosFiltrados.map((c) => [
+        { v: mostrarFechaDMY(c.fecha), t: "s", s: centro },
+        { v: c.tipoAceite || "-", t: "s", s: centro },
+        { v: Number(c.litros) || 0, t: "n", s: centro },
+        { v: c.maquina || "-", t: "s", s: centro },
+        { v: c.observaciones || "-", t: "s", s: centro },
+      ]),
+    ]);
+    ws["!cols"] = [{ wch: 14 }, { wch: 24 }, { wch: 10 }, { wch: 22 }, { wch: 40 }];
+
+    const wb = XLSXStyle.utils.book_new();
+    XLSXStyle.utils.book_append_sheet(wb, ws, "Movimientos");
+    XLSXStyle.writeFile(wb, "MovimientosAceites.xlsx");
   };
 
   // --- EDITAR CONSUMO ---
@@ -234,7 +241,22 @@ const AceiteTabla = () => {
           <Button size="sm" variant="outline-primary" onClick={() => setShowCompraModal(true)}>Compra de Aceite</Button>
           <Button size="sm" variant="outline-danger" onClick={() => setShowConsumoModal(true)}>Consumo de Aceite</Button>
         </div>
-        <Button size="sm" variant="outline-success" onClick={() => navigate(-1)}>Volver</Button>
+        <div className="d-flex gap-2">
+          <Button size="sm" variant="outline-light" onClick={exportarExcel}>Excel</Button>
+          <Button size="sm" variant="outline-success" onClick={() => navigate(-1)}>Volver</Button>
+        </div>
+      </div>
+
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        {resumen.map((item) => (
+          <Card key={item._id} className="flex-fill text-center" style={{ minWidth: 170 }}>
+            <Card.Body className="p-2">
+              <div className="small text-muted">Stock {item.tipo}</div>
+              <div className="fs-4 text-success">{item.saldo.toLocaleString("es-AR")} lts</div>
+              <Button size="sm" variant="outline-primary" className="mt-1" onClick={() => navigate(`/compras-aceites?tipo=${encodeURIComponent(item.tipo)}`)}>Ver detalle de compra</Button>
+            </Card.Body>
+          </Card>
+        ))}
       </div>
 
       <div className="d-flex gap-2 mb-3">
@@ -262,44 +284,29 @@ const AceiteTabla = () => {
                   <th>Tipo Aceite</th>
                   <th>Litros</th>
                   <th>Máquina</th>
-                  <th>STOCK</th>
+                  <th>Observaciones</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {resumen.length === 0 && consumosFiltrados.length === 0 ? (
+                {consumosFiltrados.length === 0 ? (
                   <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
                 ) : (
-                  <>
-                    {resumen.map((item) => (
-                      <tr key={item._id}>
-                        <td>-</td>
-                        <td className="text-start text-success fw-bold">Stock {item.tipo}</td>
-                        <td>-</td>
-                        <td>-</td>
-                        <td className="fw-bold">{item.saldo}</td>
-                        <td>
-                          <Button size="sm" variant="outline-primary" onClick={() => navigate(`/compras-aceites?tipo=${encodeURIComponent(item.tipo)}`)}>Ver detalle de compra</Button>
-                        </td>
-                      </tr>
-                    ))}
-                    {consumosFiltrados.map((c, i) => (
-                      <tr key={c._id || i}>
-                        <td>{mostrarFechaDMY(c.fecha)}</td>
-                        <td>{c.tipoAceite}</td>
-                        <td>{c.litros}</td>
-                        <td>{c.maquina || "-"}</td>
-                        <td>-</td>
-                        <td>
-                          <div className="d-flex gap-1 justify-content-center">
-                            <Button size="sm" variant="outline-primary" onClick={() => handleVerConsumo(c)}>Ver</Button>
-                            <Button size="sm" variant="outline-warning" onClick={() => abrirEditarConsumo(c)}>Editar</Button>
-                            <Button size="sm" variant="outline-danger" onClick={() => handleBorrarConsumo(c)}>Borrar</Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </>
+                  consumosFiltrados.map((c, i) => (
+                    <tr key={c._id || i}>
+                      <td>{mostrarFechaDMY(c.fecha)}</td>
+                      <td>{c.tipoAceite}</td>
+                      <td>{c.litros}</td>
+                      <td>{c.maquina || "-"}</td>
+                      <td>{c.observaciones || "-"}</td>
+                      <td>
+                        <div className="d-flex gap-1 justify-content-center">
+                          <Button size="sm" variant="outline-warning" onClick={() => abrirEditarConsumo(c)}>Editar</Button>
+                          <Button size="sm" variant="outline-danger" onClick={() => handleBorrarConsumo(c)}>Borrar</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </Table>
