@@ -21,6 +21,8 @@ const AceiteTabla = () => {
   const [showConsumoModal, setShowConsumoModal] = useState(false);
   const [showEditConsumoModal, setShowEditConsumoModal] = useState(false);
   const [showResumen, setShowResumen] = useState(false);
+  const [resumenDesde, setResumenDesde] = useState("");
+  const [resumenHasta, setResumenHasta] = useState("");
   const [consumoAEditar, setConsumoAEditar] = useState(null);
 
   const [filtroTipo, setFiltroTipo] = useState("");
@@ -83,9 +85,13 @@ const AceiteTabla = () => {
   const tiposUnicos = [...new Set(consumos.map((c) => c.tipoAceite))];
   const maquinasUnicas = [...new Set(consumos.map((c) => c.maquina).filter(Boolean))];
 
-  // Resumen: litros consumidos por máquina y tipo de aceite (sin aplicar los filtros)
+  // Resumen: litros consumidos por máquina y tipo de aceite (solo filtra por
+  // las fechas del modal, no por los filtros de la tabla)
   const porMaquina = {};
   consumos.forEach((c) => {
+    const dia = (c.fecha || "").slice(0, 10);
+    if (resumenDesde && dia < resumenDesde) return;
+    if (resumenHasta && dia > resumenHasta) return;
     const clave = normTexto(c.maquina);
     if (!porMaquina[clave]) porMaquina[clave] = { maquina: c.maquina || "Sin máquina", litros: {} };
     const { litros } = porMaquina[clave];
@@ -334,6 +340,18 @@ const AceiteTabla = () => {
           <Modal.Title className="w-100 text-center">Consumo de aceites por máquina</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          <div className="d-flex flex-wrap gap-3 mb-3">
+            <div className="d-flex align-items-center gap-2">
+              <Form.Label htmlFor="resumenDesde" className="mb-0 small">Desde</Form.Label>
+              <Form.Control id="resumenDesde" size="sm" type="date" style={{ width: 150 }} max={resumenHasta || undefined} value={resumenDesde} onChange={(e) => setResumenDesde(e.target.value)} />
+              {resumenDesde && <button type="button" className="btn btn-sm text-warning p-0 border-0" aria-label="Limpiar" onClick={() => setResumenDesde("")}>✕</button>}
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <Form.Label htmlFor="resumenHasta" className="mb-0 small">Hasta</Form.Label>
+              <Form.Control id="resumenHasta" size="sm" type="date" style={{ width: 150 }} min={resumenDesde || undefined} value={resumenHasta} onChange={(e) => setResumenHasta(e.target.value)} />
+              {resumenHasta && <button type="button" className="btn btn-sm text-warning p-0 border-0" aria-label="Limpiar" onClick={() => setResumenHasta("")}>✕</button>}
+            </div>
+          </div>
           <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
             <Table striped bordered hover className="text-center align-middle mb-0" size="sm">
               <thead className="table-dark" style={{ position: "sticky", top: 0, zIndex: 1 }}>
@@ -344,7 +362,7 @@ const AceiteTabla = () => {
               </thead>
               <tbody>
                 {resumenMaquinas.length === 0 ? (
-                  <tr><td className="py-3">No hay consumos registrados</td></tr>
+                  <tr><td colSpan={tiposResumen.length + 1} className="py-3">No hay consumos registrados</td></tr>
                 ) : (
                   resumenMaquinas.map((r) => (
                     <tr key={r.maquina}>
