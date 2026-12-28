@@ -58,7 +58,7 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
   return (
     <Modal show={show} onHide={onHide} centered size="lg">
       <Modal.Header closeButton>
-        <Modal.Title className="w-100 text-center">{editando ? "Editar Consumo" : "Consumo de Aceite"}</Modal.Title>
+        <Modal.Title className="w-100 text-center fw-normal">{editando ? "Editar Consumo" : "Consumo de Aceite"}</Modal.Title>
       </Modal.Header>
 
       <Form onSubmit={handleSubmit(onSubmit)}>

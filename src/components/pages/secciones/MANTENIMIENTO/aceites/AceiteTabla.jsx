@@ -5,17 +5,14 @@ import Swal from "sweetalert2";
 
 import { listarAceites, registrarCompraAPI, registrarConsumoAPI, borrarAceite, editarCompraAPI, borrarCompraAPI } from "../../../../../helpers/queriesAceites";
 import { listarMaquinas } from "../../../../../helpers/queriesMaquinas";
-import { listarObras } from "../../../../../helpers/queriesObras";
 
 import AceiteCompraModal from "./AceiteCompraModal";
 import AceiteConsumoModal from "./AceiteConsumoModal";
-import { mismoTexto } from "../../../../../helpers/normTexto.js";
 
 const AceiteTabla = () => {
   const navigate = useNavigate();
   const [aceites, setAceites] = useState([]);
   const [maquinas, setMaquinas] = useState([]);
-  const [obras, setObras] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [showCompraModal, setShowCompraModal] = useState(false);
@@ -25,8 +22,6 @@ const AceiteTabla = () => {
 
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroMaquina, setFiltroMaquina] = useState("");
-  const [filtroRS, setFiltroRS] = useState("");
-  const [filtroObra, setFiltroObra] = useState("");
 
   useEffect(() => {
     cargarDatos();
@@ -35,14 +30,12 @@ const AceiteTabla = () => {
   const cargarDatos = async () => {
     try {
       setLoading(true);
-      const [respAceites, respMaquinas, respObras] = await Promise.all([
+      const [respAceites, respMaquinas] = await Promise.all([
         listarAceites(),
-        listarMaquinas(),
-        listarObras("?campos=nombreobra,razonsocial")
+        listarMaquinas()
       ]);
       if (respAceites?.ok) setAceites(await respAceites.json());
       if (respMaquinas?.ok) setMaquinas(await respMaquinas.json());
-      if (respObras?.ok) setObras(await respObras.json());
     } catch (error) {
       console.error("Error cargando datos:", error);
     } finally {
@@ -86,20 +79,11 @@ const AceiteTabla = () => {
   // Listas únicas para filtros
   const tiposUnicos = [...new Set(consumos.map((c) => c.tipoAceite))];
   const maquinasUnicas = [...new Set(consumos.map((c) => c.maquina).filter(Boolean))];
-  const obrasUnicas = [...new Set(consumos.map((c) => c.obra).filter(Boolean))];
-  const rsUnicas = [...new Set(
-    consumos.map((c) => obras.find((o) => mismoTexto(o.nombreobra, c.obra))?.razonsocial).filter(Boolean)
-  )];
 
   // Filtrar consumos
   const consumosFiltrados = consumos.filter((c) => {
     if (filtroTipo && c.tipoAceite !== filtroTipo) return false;
     if (filtroMaquina && c.maquina !== filtroMaquina) return false;
-    if (filtroObra && !mismoTexto(c.obra, filtroObra)) return false;
-    if (filtroRS) {
-      const rs = obras.find((o) => mismoTexto(o.nombreobra, c.obra))?.razonsocial || "";
-      if (rs !== filtroRS) return false;
-    }
     return true;
   });
 
@@ -172,15 +156,15 @@ const AceiteTabla = () => {
   // --- VER CONSUMO ---
   const handleVerConsumo = (c) => {
     Swal.fire({
-      title: "Detalle del Consumo",
+      title: '<span style="font-weight:400">Detalle del Consumo</span>',
       html: `
         <div style="text-align:left">
-          <p><b>Fecha:</b> ${mostrarFechaDMY(c.fecha)}</p>
-          <p><b>Tipo de Aceite:</b> ${c.tipoAceite}</p>
-          <p><b>Litros:</b> ${c.litros}</p>
-          <p><b>Máquina:</b> ${c.maquina || "-"}</p>
-          <p><b>Obra:</b> ${c.obra || "-"}</p>
-          <p><b>Observaciones:</b> ${c.observaciones || "-"}</p>
+          <p>Fecha: ${mostrarFechaDMY(c.fecha)}</p>
+          <p>Tipo de Aceite: ${c.tipoAceite}</p>
+          <p>Litros: ${c.litros}</p>
+          <p>Máquina: ${c.maquina || "-"}</p>
+          <p>Obra: ${c.obra || "-"}</p>
+          <p>Observaciones: ${c.observaciones || "-"}</p>
         </div>
       `,
       confirmButtonText: "Cerrar",
@@ -268,20 +252,6 @@ const AceiteTabla = () => {
           </Form.Select>
           {filtroMaquina && <button type="button" className="btn btn-sm text-warning position-absolute top-50 translate-middle-y end-0 me-1 p-0 border-0 fw-bold" aria-label="Limpiar" onClick={() => setFiltroMaquina("")}>✕</button>}
         </div>
-        <div className="position-relative flex-fill">
-          <Form.Select size="sm" value={filtroRS} onChange={(e) => setFiltroRS(e.target.value)} style={filtroRS ? { backgroundImage: "none" } : {}}>
-            <option value="">Razón Social (todas)</option>
-            {rsUnicas.map((rs) => <option key={rs} value={rs}>{rs}</option>)}
-          </Form.Select>
-          {filtroRS && <button type="button" className="btn btn-sm text-warning position-absolute top-50 translate-middle-y end-0 me-1 p-0 border-0 fw-bold" aria-label="Limpiar" onClick={() => setFiltroRS("")}>✕</button>}
-        </div>
-        <div className="position-relative flex-fill">
-          <Form.Select size="sm" value={filtroObra} onChange={(e) => setFiltroObra(e.target.value)} style={filtroObra ? { backgroundImage: "none" } : {}}>
-            <option value="">Obra (todas)</option>
-            {obrasUnicas.map((o) => <option key={o} value={o}>{o}</option>)}
-          </Form.Select>
-          {filtroObra && <button type="button" className="btn btn-sm text-warning position-absolute top-50 translate-middle-y end-0 me-1 p-0 border-0 fw-bold" aria-label="Limpiar" onClick={() => setFiltroObra("")}>✕</button>}
-        </div>
       </div>
 
       <div>
@@ -292,23 +262,19 @@ const AceiteTabla = () => {
                   <th>Tipo Aceite</th>
                   <th>Litros</th>
                   <th>Máquina</th>
-                  <th>Obra</th>
-                  <th>Razón Social</th>
                   <th>STOCK</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {resumen.length === 0 && consumosFiltrados.length === 0 ? (
-                  <tr><td colSpan="8" className="py-3">No hay movimientos registrados</td></tr>
+                  <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
                 ) : (
                   <>
                     {resumen.map((item) => (
                       <tr key={item._id}>
                         <td>-</td>
                         <td className="text-start text-success fw-bold">Stock {item.tipo}</td>
-                        <td>-</td>
-                        <td>-</td>
                         <td>-</td>
                         <td>-</td>
                         <td className="fw-bold">{item.saldo}</td>
@@ -323,8 +289,6 @@ const AceiteTabla = () => {
                         <td>{c.tipoAceite}</td>
                         <td>{c.litros}</td>
                         <td>{c.maquina || "-"}</td>
-                        <td>{c.obra || "-"}</td>
-                        <td>{obras.find((o) => mismoTexto(o.nombreobra, c.obra))?.razonsocial || "-"}</td>
                         <td>-</td>
                         <td>
                           <div className="d-flex gap-1 justify-content-center">
