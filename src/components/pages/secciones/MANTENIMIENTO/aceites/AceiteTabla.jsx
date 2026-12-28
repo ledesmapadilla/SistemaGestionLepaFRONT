@@ -4,16 +4,19 @@ import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import XLSXStyle from "xlsx-js-style";
 
-import { listarAceites, registrarCompraAPI, registrarConsumoAPI, borrarAceite, editarCompraAPI, borrarCompraAPI } from "../../../../../helpers/queriesAceites";
+import { listarAceites, registrarCompraAPI, registrarConsumoAPI, borrarAceite, editarCompraAPI, borrarCompraAPI, editarAceite } from "../../../../../helpers/queriesAceites";
 import { listarMaquinas } from "../../../../../helpers/queriesMaquinas";
 import { normTexto } from "../../../../../helpers/normTexto.js";
 
+import AsyncButton from "../../../../shared/AsyncButton";
 import AceiteCompraModal from "./AceiteCompraModal";
 import AceiteConsumoModal from "./AceiteConsumoModal";
 
 // Mismo criterio que la gota roja de aviso (listarStockBajo en el backend):
-// 50 litros o menos, sin contar la grasa.
-const esStockBajo = ({ tipo, saldo }) => Math.round(saldo * 100) / 100 <= 50 && !/^\s*grasa\b/i.test(tipo);
+// 50 litros o menos; grasa e hidráulico 68 avisan solo con la alarma a mano.
+const esAlarmaManual = (tipo) => /^\s*(grasa|hidr[aá]ulico\s*68)\b/i.test(tipo);
+const enAlarma = ({ tipo, saldo, alarmaManual }) =>
+  esAlarmaManual(tipo) ? alarmaManual : Math.round(saldo * 100) / 100 <= 50;
 
 const AceiteTabla = () => {
   const navigate = useNavigate();
@@ -70,7 +73,7 @@ const AceiteTabla = () => {
         saldo -= mov.litros;
       }
     });
-    return { _id: aceite._id, tipo: aceite.tipo, saldo };
+    return { _id: aceite._id, tipo: aceite.tipo, saldo, alarmaManual: !!aceite.alarmaManual };
   });
 
   // Aplanar consumos (SALIDA)
@@ -111,6 +114,13 @@ const AceiteTabla = () => {
     if (filtroMaquina && c.maquina !== filtroMaquina) return false;
     return true;
   });
+
+  // --- ALARMA MANUAL ---
+  const cambiarAlarma = async (item) => {
+    const resp = await editarAceite(item._id, { alarmaManual: !item.alarmaManual });
+    if (resp?.ok) await cargarDatos();
+    else Swal.fire("Error", "No se pudo cambiar la alarma", "error");
+  };
 
   // --- COMPRA ---
   const handleCompra = async (datos) => {
@@ -274,11 +284,16 @@ const AceiteTabla = () => {
 
       <div className="d-flex flex-wrap gap-2 mb-3">
         {resumen.map((item) => (
-          <Card key={item._id} className={`flex-fill text-center ${esStockBajo(item) ? "border-danger" : ""}`} style={{ minWidth: 170 }}>
+          <Card key={item._id} className={`flex-fill text-center ${enAlarma(item) ? "border-danger" : ""}`} style={{ minWidth: 170 }}>
             <Card.Body className="p-2">
               <div className="small text-muted">Stock {item.tipo}</div>
               <div className="fs-4 text-success">{item.saldo.toLocaleString("es-AR")} lts</div>
               <Button size="sm" variant="outline-primary" className="mt-1 py-0 px-2" style={{ fontSize: "0.7rem" }} onClick={() => navigate(`/compras-aceites?tipo=${encodeURIComponent(item.tipo)}`)}>Ver detalle de compra</Button>
+              {esAlarmaManual(item.tipo) && (
+                <AsyncButton size="sm" variant={item.alarmaManual ? "outline-secondary" : "outline-danger"} className="mt-1 ms-1 py-0 px-2" style={{ fontSize: "0.7rem" }} onClick={() => cambiarAlarma(item)}>
+                  {item.alarmaManual ? "Quitar alarma" : "Activar alarma"}
+                </AsyncButton>
+              )}
             </Card.Body>
           </Card>
         ))}
