@@ -130,8 +130,6 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
                       </option>
                     ))}
                   <option value="Ajuste">Ajuste</option>
-                  {/* Consumos viejos cargados como "Otras": se conserva solo al editarlos */}
-                  {editando && consumo?.maquina === "Otras" && <option value="Otras">Otras</option>}
                 </Form.Select>
                 <Form.Text className="text-danger">{errors.maquina?.message}</Form.Text>
               </Form.Group>
