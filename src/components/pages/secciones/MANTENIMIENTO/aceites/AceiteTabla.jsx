@@ -103,8 +103,10 @@ const AceiteTabla = () => {
     const { litros } = porMaquina[clave];
     litros[c.tipoAceite] = (litros[c.tipoAceite] || 0) + (Number(c.litros) || 0);
   });
+  // "Ajuste" no es una máquina: va siempre al final y en rojo
+  const esAjuste = (r) => normTexto(r.maquina) === normTexto("Ajuste");
   const resumenMaquinas = Object.values(porMaquina).sort((a, b) =>
-    a.maquina.localeCompare(b.maquina, "es", { numeric: true })
+    esAjuste(a) - esAjuste(b) || a.maquina.localeCompare(b.maquina, "es", { numeric: true })
   );
   const tiposResumen = [...tiposUnicos].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
 
@@ -384,8 +386,8 @@ const AceiteTabla = () => {
                 ) : (
                   resumenMaquinas.map((r) => (
                     <tr key={r.maquina}>
-                      <td>{r.maquina}</td>
-                      {tiposResumen.map((t) => <td key={t}>{r.litros[t] ? r.litros[t].toLocaleString("es-AR") : "-"}</td>)}
+                      <td className={esAjuste(r) ? "text-danger" : ""}>{r.maquina}</td>
+                      {tiposResumen.map((t) => <td key={t} className={esAjuste(r) ? "text-danger" : ""}>{r.litros[t] ? r.litros[t].toLocaleString("es-AR") : "-"}</td>)}
                     </tr>
                   ))
                 )}
