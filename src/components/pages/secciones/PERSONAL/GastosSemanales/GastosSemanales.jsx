@@ -63,12 +63,17 @@ const normalizarExtras = (extras) => {
 // Efecto "cuenta": anticipo a cuenta personal. Se le paga con el semanal (suma
 // como "Aumenta") y además queda en contra en Cuentas personal (Anticipos).
 const EFECTO_CUENTA = "cuenta";
-const signoExtra = (e) =>
-  e.descuentaAumenta === "aumenta" || e.descuentaAumenta === EFECTO_CUENTA ? 1 : -1;
+// Efecto "viaticos": solo para consulta, no suma ni resta en el semanal.
+const EFECTO_VIATICOS = "viaticos";
+const signoExtra = (e) => {
+  if (e.descuentaAumenta === EFECTO_VIATICOS) return 0;
+  return e.descuentaAumenta === "aumenta" || e.descuentaAumenta === EFECTO_CUENTA ? 1 : -1;
+};
 const EFECTOS = {
   aumenta: { label: "Aumenta", color: "#198754" },
   descuenta: { label: "Descuenta", color: "#dc3545" },
   [EFECTO_CUENTA]: { label: "A cuenta personal", color: "#0dcaf0" },
+  [EFECTO_VIATICOS]: { label: "Viáticos", color: "#ffc107" },
 };
 const efectoDe = (e) => EFECTOS[e.descuentaAumenta] || EFECTOS.descuenta;
 
@@ -306,6 +311,7 @@ const ExtrasModal = ({ show, onHide, personalNombre, extras: extrasInicial, tari
       <Form.Select size="sm" value={form.descuentaAumenta} onChange={(e) => setForm((f) => ({ ...f, descuentaAumenta: e.target.value }))}>
         <option value="aumenta">Aumenta</option>
         <option value="descuenta">Descuenta</option>
+        <option value={EFECTO_VIATICOS}>Viáticos</option>
         {/* "A cuenta personal" ya no se ofrece; solo aparece al editar un extra viejo que lo tenga */}
         {form.descuentaAumenta === EFECTO_CUENTA && (
           <option value={EFECTO_CUENTA}>A cuenta personal</option>
@@ -375,6 +381,9 @@ const ExtrasModal = ({ show, onHide, personalNombre, extras: extrasInicial, tari
                     <td>{e.fecha ? e.fecha.split("-").reverse().join("/") : "-"}</td>
                     <td style={{ color: efectoDe(e).color, fontWeight: 600 }}>
                       {efectoDe(e).label}
+                      {e.descuentaAumenta === EFECTO_VIATICOS && (
+                        <div className="text-muted" style={{ fontSize: "0.7rem", fontWeight: 400 }}>solo consulta · no suma ni resta</div>
+                      )}
                       {e.descuentaAumenta === EFECTO_CUENTA && (
                         <div className="text-muted" style={{ fontSize: "0.7rem", fontWeight: 400 }}>suma al semanal · va a Cuentas personal</div>
                       )}
