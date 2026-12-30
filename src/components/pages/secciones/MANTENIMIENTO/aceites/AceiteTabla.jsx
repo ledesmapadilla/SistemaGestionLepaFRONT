@@ -230,6 +230,7 @@ const AceiteTabla = () => {
     try {
       const resp = await editarCompraAPI(consumoAEditar.aceiteId, consumoAEditar._id, {
         fecha: datos.fecha,
+        tipoAceite: datos.tipoAceite,
         cantidad: datos.litros,
         maquina: datos.maquina,
         obra: datos.obra,
