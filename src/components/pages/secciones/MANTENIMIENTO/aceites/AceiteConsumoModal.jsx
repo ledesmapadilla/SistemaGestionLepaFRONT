@@ -109,17 +109,27 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
                     step="0.1"
                     placeholder="Ej: 10"
                     onWheel={sinScroll}
-                    {...register("litros", { required: "Ingrese los litros", min: { value: 0.1, message: "Mínimo 0.1" } })}
+                    {...register("litros", {
+                      required: "Ingrese los litros",
+                      // Solo un ajuste puede ser negativo (devuelve litros al stock)
+                      validate: (v, datos) =>
+                        datos.maquina === "Ajuste"
+                          ? Number(v) !== 0 || "El ajuste no puede ser 0"
+                          : Number(v) >= 0.1 || "Mínimo 0.1",
+                    })}
                   />
                   <InputGroup.Text>Lts</InputGroup.Text>
                 </InputGroup>
+                {esAjuste && (
+                  <Form.Text className="text-muted d-block">Positivo resta del stock, negativo suma al stock</Form.Text>
+                )}
                 <Form.Text className="text-danger">{errors.litros?.message}</Form.Text>
               </Form.Group>
             </Col>
             <Col md={6}>
               <Form.Group className="mb-2">
                 <Form.Label>Máquina *</Form.Label>
-                <Form.Select {...register("maquina", { required: "Seleccione una máquina", deps: ["observaciones"] })}>
+                <Form.Select {...register("maquina", { required: "Seleccione una máquina", deps: ["observaciones", "litros"] })}>
                   <option value="">-- Seleccionar --</option>
                   {maquinaActual && (
                     <option value={maquinaActual}>
