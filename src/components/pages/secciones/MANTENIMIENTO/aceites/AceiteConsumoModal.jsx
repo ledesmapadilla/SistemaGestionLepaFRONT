@@ -51,7 +51,13 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
     }
   }, [show]);
 
-  const tiposUnicos = [...new Set(aceites.map((a) => a.tipo))];
+  // Al editar, el tipo y la máquina actuales van siempre como opción: el form se
+  // completa antes de que lleguen las listas y, sin la opción, el select queda vacío.
+  const tipoActual = editando ? consumo?.tipoAceite : "";
+  const maquinaActual = editando && consumo?.maquina !== "Ajuste" ? consumo?.maquina : "";
+  const patenteActual = maquinas.find((m) => m.maquina === maquinaActual)?.patente;
+
+  const tiposUnicos = [...new Set([tipoActual, ...aceites.map((a) => a.tipo)].filter(Boolean))];
 
   const esAjuste = watch("maquina") === "Ajuste";
 
@@ -115,14 +121,16 @@ const AceiteConsumoModal = ({ show, onHide, onSubmit, editando = false, consumo 
                 <Form.Label>Máquina *</Form.Label>
                 <Form.Select {...register("maquina", { required: "Seleccione una máquina", deps: ["observaciones"] })}>
                   <option value="">-- Seleccionar --</option>
+                  {maquinaActual && (
+                    <option value={maquinaActual}>
+                      {maquinaActual} {patenteActual ? `(${patenteActual})` : ""}
+                    </option>
+                  )}
                   {maquinas
                     .filter((m) => {
+                      if (m.maquina === maquinaActual) return false;
                       const nombre = m.maquina.toLowerCase().trim();
-                      const esExcluida = ["batea 1", "batea 2", "carreton grande", "carretón grande", "carreton chico", "carretón chico"].includes(nombre);
-                      if (esExcluida && editando && consumo && consumo.maquina === m.maquina) {
-                        return true;
-                      }
-                      return !esExcluida;
+                      return !["batea 1", "batea 2", "carreton grande", "carretón grande", "carreton chico", "carretón chico"].includes(nombre);
                     })
                     .map((m) => (
                       <option key={m._id} value={m.maquina}>

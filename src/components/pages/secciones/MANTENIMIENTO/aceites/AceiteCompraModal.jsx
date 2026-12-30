@@ -59,6 +59,10 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
   // Obtener tipos únicos de los aceites dados de alta
   const tiposUnicos = [...new Set(aceites.map((a) => a.tipo))];
 
+  // Al editar, el proveedor de la compra va siempre como opción aunque ya no exista
+  const proveedorActual = editando ? compra?.proveedor : "";
+  const faltaProveedor = proveedorActual && !proveedores.some((p) => p.razonsocial === proveedorActual);
+
   const sinScroll = (e) => e.target.blur();
 
   return (
@@ -89,6 +93,7 @@ const AceiteCompraModal = ({ show, onHide, onSubmit, editando = false, compra = 
                 <Form.Label>Proveedor *</Form.Label>
                 <Form.Select {...register("proveedor", { required: "Seleccione un proveedor" })}>
                   <option value="">-- Seleccionar --</option>
+                  {faltaProveedor && <option value={proveedorActual}>{proveedorActual}</option>}
                   {proveedores.map((p) => (
                     <option key={p._id} value={p.razonsocial}>{p.razonsocial}</option>
                   ))}

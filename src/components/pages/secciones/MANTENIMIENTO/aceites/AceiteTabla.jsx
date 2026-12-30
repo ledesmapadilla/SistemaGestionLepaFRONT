@@ -31,6 +31,8 @@ const AceiteTabla = () => {
   const [resumenDesde, setResumenDesde] = useState("");
   const [resumenHasta, setResumenHasta] = useState("");
   const [consumoAEditar, setConsumoAEditar] = useState(null);
+  const [showEditCompraModal, setShowEditCompraModal] = useState(false);
+  const [compraAEditar, setCompraAEditar] = useState(null);
 
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroMaquina, setFiltroMaquina] = useState("");
@@ -76,19 +78,22 @@ const AceiteTabla = () => {
     return { _id: aceite._id, tipo: aceite.tipo, saldo, alarmaManual: !!aceite.alarmaManual };
   });
 
-  // Aplanar consumos (SALIDA)
-  const consumos = [];
+  // Aplanar movimientos: la tabla muestra consumos (SALIDA) y compras (INGRESO)
+  const movimientos = [];
   aceites.forEach((aceite) => {
     (aceite.movimientos || []).forEach((mov) => {
-      if (mov.tipoMov === "SALIDA") {
-        consumos.push({ ...mov, tipoAceite: aceite.tipo, aceiteId: aceite._id });
-      }
+      movimientos.push({ ...mov, tipoAceite: aceite.tipo, aceiteId: aceite._id });
     });
   });
-  consumos.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  movimientos.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  const esCompra = (m) => m.tipoMov === "INGRESO";
+  const consumos = movimientos.filter((m) => !esCompra(m));
+  // En las compras, la columna Máquina muestra el proveedor
+  const textoMaquina = (m) =>
+    esCompra(m) ? `Compra${m.proveedor ? ` - ${m.proveedor}` : ""}` : m.maquina || "-";
 
   // Listas únicas para filtros
-  const tiposUnicos = [...new Set(consumos.map((c) => c.tipoAceite))];
+  const tiposUnicos = [...new Set(movimientos.map((m) => m.tipoAceite))];
   const maquinasUnicas = [...new Set(consumos.map((c) => c.maquina).filter(Boolean))];
 
   // Resumen: litros consumidos por máquina y tipo de aceite (solo filtra por
@@ -108,10 +113,10 @@ const AceiteTabla = () => {
   const resumenMaquinas = Object.values(porMaquina).sort((a, b) =>
     esAjuste(a) - esAjuste(b) || a.maquina.localeCompare(b.maquina, "es", { numeric: true })
   );
-  const tiposResumen = [...tiposUnicos].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const tiposResumen = [...new Set(consumos.map((c) => c.tipoAceite))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
 
-  // Filtrar consumos
-  const consumosFiltrados = consumos.filter((c) => {
+  // Filtrar movimientos
+  const movimientosFiltrados = movimientos.filter((c) => {
     if (filtroTipo && c.tipoAceite !== filtroTipo) return false;
     if (filtroMaquina && c.maquina !== filtroMaquina) return false;
     return true;
@@ -200,11 +205,11 @@ const AceiteTabla = () => {
       [{ v: "Movimientos de Aceites", t: "s", s: { ...izquierda, font: { bold: true, sz: 14 } } }],
       [{ v: `Fecha: ${new Date().toLocaleDateString("es-AR")}`, t: "s", s: izquierda }],
       headers.map((h) => ({ v: h, t: "s", s: { ...centro, font: { bold: true } } })),
-      ...consumosFiltrados.map((c) => [
+      ...movimientosFiltrados.map((c) => [
         { v: mostrarFechaDMY(c.fecha), t: "s", s: centro },
         { v: c.tipoAceite || "-", t: "s", s: centro },
         { v: Number(c.litros) || 0, t: "n", s: centro },
-        { v: c.maquina || "-", t: "s", s: centro },
+        { v: textoMaquina(c), t: "s", s: centro },
         { v: c.observaciones || "-", t: "s", s: centro },
       ]),
     ]);
@@ -244,10 +249,33 @@ const AceiteTabla = () => {
     }
   };
 
-  // --- BORRAR CONSUMO ---
-  const handleBorrarConsumo = async (c) => {
+  // --- EDITAR COMPRA ---
+  const abrirEditarCompra = (c) => {
+    setCompraAEditar(c);
+    setShowEditCompraModal(true);
+  };
+
+  const handleEditarCompra = async (datos) => {
+    try {
+      const resp = await editarCompraAPI(compraAEditar.aceiteId, compraAEditar._id, datos);
+      if (resp?.ok) {
+        Swal.fire({ icon: "success", title: "Compra actualizada", timer: 2000, showConfirmButton: false });
+        setShowEditCompraModal(false);
+        setCompraAEditar(null);
+        cargarDatos();
+      } else {
+        const err = await resp?.json().catch(() => null);
+        Swal.fire("Error", err?.msg || "No se pudo actualizar", "error");
+      }
+    } catch {
+      Swal.fire("Error", "Error de conexión", "error");
+    }
+  };
+
+  // --- BORRAR MOVIMIENTO (consumo o compra) ---
+  const handleBorrarMovimiento = async (c) => {
     const result = await Swal.fire({
-      title: "¿Borrar este consumo?",
+      title: esCompra(c) ? "¿Borrar esta compra?" : "¿Borrar este consumo?",
       icon: "warning",
       showCancelButton: true,
       customClass: { confirmButton: 'swal-btn-danger' },
@@ -257,7 +285,7 @@ const AceiteTabla = () => {
     if (result.isConfirmed) {
       const resp = await borrarCompraAPI(c.aceiteId, c._id);
       if (resp?.ok) {
-        Swal.fire({ icon: "success", title: "Consumo borrado", timer: 2000, showConfirmButton: false });
+        Swal.fire({ icon: "success", title: esCompra(c) ? "Compra borrada" : "Consumo borrado", timer: 2000, showConfirmButton: false });
         cargarDatos();
       } else {
         Swal.fire("Error", "No se pudo borrar", "error");
@@ -331,24 +359,27 @@ const AceiteTabla = () => {
             </tr>
           </thead>
           <tbody>
-            {consumosFiltrados.length === 0 ? (
+            {movimientosFiltrados.length === 0 ? (
               <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
             ) : (
-              consumosFiltrados.map((c, i) => (
+              movimientosFiltrados.map((c, i) => {
+                const color = esCompra(c) ? "text-info" : "";
+                return (
                 <tr key={c._id || i}>
-                  <td>{mostrarFechaDMY(c.fecha)}</td>
-                  <td>{c.tipoAceite}</td>
-                  <td>{c.litros}</td>
-                  <td>{c.maquina || "-"}</td>
-                  <td>{c.observaciones || "-"}</td>
+                  <td className={color}>{mostrarFechaDMY(c.fecha)}</td>
+                  <td className={color}>{c.tipoAceite}</td>
+                  <td className={color}>{c.litros}</td>
+                  <td className={color}>{textoMaquina(c)}</td>
+                  <td className={color}>{c.observaciones || "-"}</td>
                   <td>
                     <div className="d-flex gap-1 justify-content-center">
-                      <Button size="sm" variant="outline-warning" onClick={() => abrirEditarConsumo(c)}>Editar</Button>
-                      <Button size="sm" variant="outline-danger" onClick={() => handleBorrarConsumo(c)}>Borrar</Button>
+                      <Button size="sm" variant="outline-warning" onClick={() => (esCompra(c) ? abrirEditarCompra(c) : abrirEditarConsumo(c))}>Editar</Button>
+                      <Button size="sm" variant="outline-danger" onClick={() => handleBorrarMovimiento(c)}>Borrar</Button>
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </Table>
@@ -418,6 +449,14 @@ const AceiteTabla = () => {
         onSubmit={handleEditarConsumo}
         editando={true}
         consumo={consumoAEditar}
+      />
+
+      <AceiteCompraModal
+        show={showEditCompraModal}
+        onHide={() => { setShowEditCompraModal(false); setCompraAEditar(null); }}
+        onSubmit={handleEditarCompra}
+        editando={true}
+        compra={compraAEditar}
       />
     </>
   );
