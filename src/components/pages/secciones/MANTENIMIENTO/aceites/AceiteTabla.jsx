@@ -363,7 +363,7 @@ const AceiteTabla = () => {
               <tr><td colSpan="6" className="py-3">No hay movimientos registrados</td></tr>
             ) : (
               movimientosFiltrados.map((c, i) => {
-                const color = esCompra(c) ? "text-info" : "";
+                const color = esCompra(c) ? "text-info" : esAjuste(c) ? "text-danger" : "";
                 return (
                 <tr key={c._id || i}>
                   <td className={color}>{mostrarFechaDMY(c.fecha)}</td>
